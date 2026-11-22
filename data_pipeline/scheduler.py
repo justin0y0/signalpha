@@ -189,6 +189,37 @@ def indexnow_job() -> None:
 
 
 scheduler.add_job(indexnow_job, CronTrigger(hour=6, minute=15, timezone=TZ), id="indexnow", max_instances=1, coalesce=True)
+
+
+def newsletter_job() -> None:
+    """The Sunday "earnings week ahead" email (backend/app/services/newsletter.py)."""
+    from backend.app.db.session import SessionLocal
+    from backend.app.services.newsletter import send_weekly
+
+    try:
+        with SessionLocal() as db:
+            print("newsletter", send_weekly(db), flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print("newsletter failed:", exc, flush=True)
+
+
+scheduler.add_job(newsletter_job, CronTrigger(day_of_week="sun", hour=18, minute=0, timezone=TZ),
+                  id="newsletter", max_instances=1, coalesce=True)
+
+
+def telegram_digest_job() -> None:
+    from backend.app.db.session import SessionLocal
+    from backend.app.services.newsletter import telegram_digest
+
+    try:
+        with SessionLocal() as db:
+            print("telegram digest", telegram_digest(db), flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print("telegram digest failed:", exc, flush=True)
+
+
+scheduler.add_job(telegram_digest_job, CronTrigger(day_of_week="mon-fri", hour=9, minute=40, timezone=TZ),
+                  id="telegram_digest", max_instances=1, coalesce=True)
 # Connections without a working on-close order (paper accounts, moomoo — see uses_moc) close
 # at market at 15:58:20.
 scheduler.add_job(autopilot_job, CronTrigger(day_of_week="mon-fri", hour=15, minute=58, second=20, timezone=TZ),

@@ -10,6 +10,68 @@ type Data = {
   by_role: { role: string; n: number }[]; users: Urow[]
 }
 
+type Traffic = {
+  days: number
+  totals: { visitors: number; views: number; users: number; verified: number; waitlist: number }
+  daily: { day: string; visitors: number; views: number }[]
+  signups: { day: string; n: number }[]
+  pages: { path: string; views: number; visitors: number }[]
+  stocks: { path: string; visitors: number }[]
+  referrers: { source: string; visitors: number }[]
+  campaigns: { utm: string; visitors: number }[]
+  devices: { device: string; visitors: number }[]
+}
+
+/** Visits, sources and pages from the site's own anonymous beacon (api/routes/traffic.py). */
+function TrafficPanel({ token }: { token: string }) {
+  const [d, setD] = useState<Traffic | null>(null)
+  const [days, setDays] = useState(30)
+  useEffect(() => {
+    fetch(`/api/v1/admin/traffic?days=${days}`, { headers: { 'X-Admin-Token': token } })
+      .then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => setD(null))
+  }, [token, days])
+  const preview = async () => {
+    const r = await fetch('/api/v1/auth/admin/newsletter', { headers: { 'X-Admin-Token': token } })
+    if (!r.ok) return
+    const url = URL.createObjectURL(new Blob([await r.text()], { type: 'text/html' }))
+    window.open(url, '_blank')
+  }
+  if (!d) return null
+  const max = Math.max(1, ...d.daily.map((x) => x.visitors))
+  const list = (rows: { k: string; v: number }[]) => (
+    <table className="adm-table adm-mini"><tbody>
+      {rows.map((r) => <tr key={r.k}><td className="adm-mono">{r.k}</td><td className="adm-c">{r.v}</td></tr>)}
+      {rows.length === 0 && <tr><td className="adm-empty">—</td></tr>}
+    </tbody></table>
+  )
+  return (
+    <section className="adm-traffic">
+      <div className="adm-head">
+        <h2 className="adm-h2">Traffic · last {d.days} days</h2>
+        <div className="adm-head-actions">
+          {[7, 30, 90].map((n) => <button key={n} className={'adm-ghost' + (days === n ? ' is-on' : '')} onClick={() => setDays(n)}>{n}d</button>)}
+          <button className="adm-ghost" onClick={preview}>Preview Sunday email</button>
+        </div>
+      </div>
+      <div className="adm-stats">
+        <div className="adm-stat"><div className="adm-stat-n">{d.totals.visitors}</div><div className="adm-stat-l">visitors</div></div>
+        <div className="adm-stat"><div className="adm-stat-n">{d.totals.views}</div><div className="adm-stat-l">page views</div></div>
+        <div className="adm-stat"><div className="adm-stat-n">{d.totals.users}</div><div className="adm-stat-l">accounts ({d.totals.verified} verified)</div></div>
+        <div className="adm-stat"><div className="adm-stat-n">{d.totals.waitlist}</div><div className="adm-stat-l">said what they'd pay for</div></div>
+      </div>
+      <div className="adm-bars" title="visitors per day">
+        {d.daily.map((x) => <div key={x.day} className="adm-bar" style={{ height: `${(x.visitors / max) * 100}%` }} title={`${x.day}: ${x.visitors} visitors, ${x.views} views`} />)}
+      </div>
+      <div className="adm-grid">
+        <div><h3>Where they came from</h3>{list(d.referrers.map((r) => ({ k: r.source, v: r.visitors })))}</div>
+        <div><h3>Pages</h3>{list(d.pages.map((r) => ({ k: r.path, v: r.visitors })))}</div>
+        <div><h3>Stocks looked up</h3>{list(d.stocks.map((r) => ({ k: r.path.replace('/predict/', ''), v: r.visitors })))}</div>
+        <div><h3>Campaigns (utm_source)</h3>{list(d.campaigns.map((r) => ({ k: r.utm, v: r.visitors })))}<h3>Devices</h3>{list(d.devices.map((r) => ({ k: r.device, v: r.visitors })))}</div>
+      </div>
+    </section>
+  )
+}
+
 const fmtDate = (s?: string) => {
   if (!s) return '—'
   try { return new Date(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }
@@ -81,6 +143,8 @@ export function AdminPage() {
             </div>
           </div>
 
+          <TrafficPanel token={token} />
+
           <div className="adm-stats">
             <div className="adm-stat">
               <div className="adm-stat-n">{data.total}</div>
@@ -119,7 +183,7 @@ export function AdminPage() {
                     <td className="adm-mono">{u.email}</td>
                     <td>{u.name || '—'}</td>
                     <td>{u.role || '—'}</td>
-                    <td><span className={'adm-tier ' + (u.tier === 'free_trial' ? 'trial' : 'paid')}>{u.tier || '—'}</span></td>
+                    <td><span className={'adm-tier ' + (u.tier === 'free_trial' || u.tier === 'beta' ? 'trial' : 'paid')}>{u.tier || '—'}</span></td>
                     <td className="adm-c">{u.verified ? <span className="adm-ok">✓</span> : <span className="adm-dim">—</span>}</td>
                     <td className="adm-c">{u.tg_connected ? <span className="adm-dot" /> : <span className="adm-dim">—</span>}</td>
                     <td className="adm-c adm-dim">{fmtDate(u.created_at)}</td>
@@ -196,4 +260,12 @@ const CSS = `
 .adm-tier.paid{color:var(--up,#63e6a8);background:rgba(99, 230, 168,.1)}
 .adm-empty{text-align:center;color:#7d7568;padding:30px}
 @media(max-width:680px){.adm-stats{grid-template-columns:1fr}}
+.adm-traffic{margin:0 0 28px}
+.adm-h2{font-family:var(--font-display);font-size:1.3rem;font-weight:430;margin:0}
+.adm-ghost.is-on{border-color:var(--signal);color:var(--text-primary)}
+.adm-bars{display:flex;align-items:flex-end;gap:3px;height:90px;margin:14px 0 18px;padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.adm-bar{flex:1;min-height:2px;background:var(--signal);opacity:.85;border-radius:2px 2px 0 0}
+.adm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.adm-grid h3{font:600 .62rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-tertiary);margin:0 0 6px}
+.adm-mini td{padding:4px 8px;font-size:.78rem}
 `

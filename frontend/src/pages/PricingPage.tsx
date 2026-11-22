@@ -8,12 +8,13 @@ import { useT } from '../i18n'
 import './ProPage.css'
 
 /**
- * Pro — the paid tier, offered honestly before it can be bought.
+ * Pro — what a paid tier would hold, while everything is free.
  *
- * There is no checkout yet. Instead of a fake "Buy" button this page states the price,
- * says plainly that Pro isn't on sale, and asks for an email plus which features the
- * visitor would pay for. That list (`pro_waitlist`) is the willingness-to-pay evidence
- * the launch decision should rest on.
+ * Until 2026-11 this page showed a $190/yr founding price for a tier that could not be
+ * bought; with no users yet, a price on the page only gave visitors a reason to leave.
+ * Now it says plainly that the whole site is free during the beta and asks which of the
+ * coming features the visitor would pay for later — the same `pro_waitlist` evidence,
+ * without a number in front of it.
  *
  * Every feature is labelled with its real state — live, live in beta, or coming — so the
  * page never sells something that does not exist.
@@ -42,7 +43,6 @@ export function PricingPage() {
   const headline = useHeadline()
   const b = headline?.breakout
   const ft = headline?.follow_through
-  const [annual, setAnnual] = useState(true)
   const [email, setEmail] = useState('')
   const [wants, setWants] = useState<string[]>(['autopilot_live', 'signal_alerts'])
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
@@ -62,7 +62,7 @@ export function PricingPage() {
       const r = await fetch('/api/v1/waitlist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, plan: annual ? 'pro_annual' : 'pro_monthly', wants, source: 'pricing' }),
+        body: JSON.stringify({ email, plan: 'beta', wants, source: 'pricing' }),
       })
       if (!r.ok) {
         const j = await r.json().catch(() => null)
@@ -102,28 +102,20 @@ export function PricingPage() {
 
       <div className="pro-plans">
         <section className="pro-plan">
-          <h2>{t('pro.free.name')}</h2>
-          <div className="pro-price"><b>$0</b><span>{t('pro.forever')}</span></div>
+          <h2>{t('pro.beta.name')}</h2>
+          <div className="pro-price"><b>$0</b><span>{t('pro.beta.price')}</span></div>
           <p className="pro-plan__for">{t('pro.free.for')}</p>
           <ul>
             {FREE.map((f) => <li key={f.key}><Check size={13} /> <span>{t(f.key as 'pro.f.calendar')}</span></li>)}
+            <li><Check size={13} /> <span>{t('pro.f.weekly')}</span></li>
+            <li><Check size={13} /> <span>{t('pro.f.tgdigest')}</span></li>
           </ul>
         </section>
 
         <section className="pro-plan pro-plan--pro paper">
-          <span className="pro-plan__flag">{t('pro.founding')}</span>
-          <div className="pro-plan__top">
-            <h2>Pro</h2>
-            <div className="seg seg--paper" role="group" aria-label={t('pro.billing')}>
-              <button type="button" className={!annual ? 'is-on' : ''} onClick={() => setAnnual(false)}>{t('pro.monthly')}</button>
-              <button type="button" className={annual ? 'is-on' : ''} onClick={() => setAnnual(true)}>{t('pro.annual')} <i>{t('pro.annualSave')}</i></button>
-            </div>
-          </div>
-          <div className="pro-price">
-            <b>{annual ? '$190' : '$19'}</b><span>{annual ? t('pro.perYear') : t('pro.perMonth')}</span>
-            <s>{annual ? '$290' : '$29'}</s>
-          </div>
-          <p className="pro-plan__for">{t('pro.pro.for')}</p>
+          <span className="pro-plan__flag">{t('pro.later.flag')}</span>
+          <div className="pro-plan__top"><h2>{t('pro.later.name')}</h2></div>
+          <p className="pro-plan__for">{t('pro.later.for')}</p>
           <ul>
             {PRO.map((f) => (
               <li key={f.key}>

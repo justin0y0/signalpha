@@ -59,10 +59,6 @@ export function AuthWidget() {
   const signOut = () => { localStorage.removeItem('sa_email'); setEmail(''); setMe(null); setMenu(false) }
   const reset = () => { setStatus('idle'); setMsg(''); setForm({ email: '', name: '', role: '', roleOther: '' }) }
 
-  const daysLeft = me?.trial_ends_at
-    ? Math.max(0, Math.ceil((new Date(me.trial_ends_at).getTime() - Date.now()) / 86400000))
-    : null
-
   return (
     <>
       <style>{CSS}</style>
@@ -81,9 +77,7 @@ export function AuthWidget() {
             <div className="sa-menu">
               <div className="sa-menu-h">{me.email}</div>
               <div className="sa-menu-row">
-                {me.verified
-                  ? (daysLeft != null ? `Free trial · ${daysLeft}d left` : 'Verified')
-                  : 'Unverified — check your inbox & spam'}
+                {me.verified ? t('auth.betaMember') : t('auth.unverified')}
               </div>
               {me.verified && !me.tg_connected && me.tg_link && (
                 <a className="sa-menu-btn" href={me.tg_link} target="_blank" rel="noreferrer">Connect Telegram →</a>

@@ -160,9 +160,11 @@ def register(email, name="", role=""):
             db.execute(text("UPDATE platform_users SET name=:n, role=:r, verify_token=:v, tg_token=:t WHERE email=:e"),
                        {"n": name, "r": role, "v": vtok, "t": ttok, "e": email})
         else:
-            db.execute(text("""INSERT INTO platform_users(email,name,role,verify_token,tg_token,trial_ends_at)
-                VALUES(:e,:n,:r,:v,:t, now() + (:days || ' days')::interval)"""),
-                {"e": email, "n": name, "r": role, "v": vtok, "t": ttok, "days": str(TRIAL_DAYS)})
+            # Free during the public beta (2026-11): no trial clock. A 30-day trial on a site
+            # with no paid tier only told visitors that something would be taken away.
+            db.execute(text("""INSERT INTO platform_users(email,name,role,verify_token,tg_token,tier,trial_ends_at,unsub_token)
+                VALUES(:e,:n,:r,:v,:t,'beta',NULL,md5(random()::text))"""),
+                {"e": email, "n": name, "r": role, "v": vtok, "t": ttok})
         db.commit()
     finally:
         db.close()

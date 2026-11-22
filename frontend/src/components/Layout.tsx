@@ -74,6 +74,24 @@ export function Layout() {
            '/pro': t('nav.pro'), '/about': t('nav.about'), '/contact': t('nav.contact'), '/legal': t('nav.legal') } as Record<string, string>)[p]
     document.title = name ? `${name} · SignAlpha` : 'SignAlpha · Earnings season, on autopilot'
   }, [location.pathname, t])
+  // Anonymous visit count (api/routes/traffic.py): a random id kept in this browser, the
+  // page, the referring site and any utm_source. No cookies, nothing personal.
+  useEffect(() => {
+    try {
+      let vid = localStorage.getItem('sa_vid')
+      if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('sa_vid', vid) }
+      const q = new URLSearchParams(location.search)
+      const utm = q.get('utm_source') || q.get('ref') || sessionStorage.getItem('sa_utm') || undefined
+      if (utm) sessionStorage.setItem('sa_utm', utm)
+      const first = !sessionStorage.getItem('sa_seen')
+      sessionStorage.setItem('sa_seen', '1')
+      const body = JSON.stringify({ path: location.pathname, vid, utm, w: window.innerWidth, lang: localStorage.getItem('sa_locale') || navigator.language,
+                                    ref: first ? document.referrer || undefined : undefined })
+      navigator.sendBeacon?.('/api/v1/t', new Blob([body], { type: 'application/json' }))
+    } catch { /* storage blocked: skip */ }
+  }, [location.pathname, location.search])
+  const [community, setCommunity] = useState<{ community_url: string | null; telegram_channel: string | null } | null>(null)
+  useEffect(() => { fetch('/api/v1/site/config').then((r) => (r.ok ? r.json() : null)).then(setCommunity).catch(() => {}) }, [])
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
     return () => { document.body.style.overflow = '' }
@@ -172,6 +190,8 @@ export function Layout() {
         <span>{t('footer.line')}</span>
         <NavLink to="/legal">{t('nav.legal')}</NavLink>
         <NavLink to="/contact">{t('nav.contact')}</NavLink>
+        {community?.community_url && <a href={community.community_url} target="_blank" rel="noreferrer">{t('nav.community')}</a>}
+        {community?.telegram_channel && <a href={community.telegram_channel} target="_blank" rel="noreferrer">Telegram</a>}
       </footer>
 
       <CommandPalette open={palette} onClose={() => setPalette(false)} />

@@ -36,7 +36,7 @@ def verify(token: str = ""):
         return HTMLResponse(_page(base, "Link expired", "This verification link is no longer valid. Head back and sign up again.", None), status_code=400)
     name = res.get("name") or ""
     return HTMLResponse(_page(base, "You're in" + (f", {html.escape(name)}" if name else ""),
-        "Your email is verified and your free trial is live. Connect Telegram to start receiving signals the moment they fire.",
+        "Your email is verified. Every Sunday you will get the week's earnings that the model flags; connect Telegram to get each trading morning's calls at 9:40 New York time. Free during the beta.",
         res.get("tg_link")))
 
 
@@ -77,3 +77,32 @@ p{{color:#8a99b0;font-size:15px;line-height:1.6;margin-bottom:26px}}
 {tg_btn}
 <a class="btn ghost" href="{base}/oracle">Open SignAlpha</a>
 </div></body></html>"""
+
+
+@router.get("/unsubscribe")
+def unsubscribe(token: str = ""):
+    """One-click opt-out of the Sunday email."""
+    from sqlalchemy import text as _t
+    from backend.app.db.session import SessionLocal
+    ok = False
+    if token and len(token) >= 16:
+        with SessionLocal() as db:
+            ok = db.execute(_t("UPDATE platform_users SET newsletter=FALSE WHERE unsub_token=:t"), {"t": token}).rowcount > 0
+            db.commit()
+    base = os.getenv("PUBLIC_BASE_URL", "https://signalpha.app").rstrip("/")
+    return HTMLResponse(_page(base, "Unsubscribed" if ok else "Link not recognised",
+        "You will not get the Sunday email any more. Your account and alerts are unchanged." if ok
+        else "This unsubscribe link is not valid. Reply to any SignAlpha email and we will remove you by hand.", None))
+
+
+@router.get("/admin/newsletter")
+def admin_newsletter(send: bool = False, x_admin_token: str = Header(default="")):
+    """Preview this week's email (HTML), or send it now with ?send=true."""
+    _check_admin(x_admin_token)
+    from backend.app.db.session import SessionLocal
+    from backend.app.services import newsletter
+    with SessionLocal() as db:
+        if send:
+            return newsletter.send_weekly(db)
+        subject, body, _ = newsletter.render(newsletter.content(db), "#")
+    return HTMLResponse(f"<h3 style='font-family:Arial'>{subject}</h3>" + body)

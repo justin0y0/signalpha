@@ -615,6 +615,15 @@ HANDOFF.md §5 的 10 个 bug 里：#2/#3/#4/#7/#8 已修。#5（Oracle 不出�
 - **账户（10-19..11-17）**：−3.0%，同期 SPY −4.4%、IWM −0.8%、RSP +1.1%；按日对 SPY 相关 0.88、β 0.26、α −0.09%/天——超出大盘的亏损几乎全来自两条做空策略。未平仓 −$1,815 里约 −$1,285 是大盘、−$542 是选股（insider_cluster 超额 −4.8%、sectors −2.6%；follow_gap +1.4%、pre_run +1.3%）。Alpaca 日净值时间戳就是当天（NY 时区），别再错位一天。
 - **SEO**：IndexNow 已接（key 文件 `frontend/public/<key>.txt`，`seo.indexnow()`，scheduler 每天 6:15 推近 3 天有财报的股票页 + 各 desk）；首次全量 3,264 个 URL 成功。Google 不收 IndexNow，要 Search Console：Chrome 里登录的是 USC 学校账号且已过期（跳 USC SSO），需 Justin 用个人 Gmail 登录后再做（URL 前缀资源 + HTML meta 验证 + 提交 sitemap）。
 
+### 6t. 2026-11-22：全站免费公测、周日邮件、Telegram 早报、自建访问统计
+
+- **现状**：platform_users 只有 1 个（Justin），pro_waitlist 0，此前没有任何访问统计。注册宣传「30 天接收扫描器提醒」，但 Pulse 10-21 已停、Oracle 推给用户默认关——注册的人收不到任何东西。
+- **改为公测全免费**：新注册 `tier='beta'`、`trial_ends_at` NULL（`_active` 视为有效），老用户已迁；顶部按钮「免费加入」；Pro 页去掉 $190/$19 价格，改「公测全部免费」+「将来愿意为哪些付钱」问卷（仍写 pro_waitlist，plan='beta'）。FAQ 只承诺「变化前先通知」。
+- **周日邮件**：`services/newsletter.py`（下周 ≥$2B 公司财报里被标 breakout 的 + 最大的几家、上周旗标命中、10-12 起累计、Arena 排名），scheduler 周日 18:00 ET；`/auth/unsubscribe?token=`（`platform_users.newsletter/unsub_token`）；后台 `/auth/admin/newsletter` 预览，`?send=true` 立即发。用 Gmail SMTP（每天上限约 500）。
+- **Telegram 早报**：`newsletter.telegram_digest`，工作日 9:40 ET 发当日 direction calls + 下个开盘前要报的旗标财报，给所有已验证且绑定 TG 的用户；设 `TELEGRAM_PUBLIC_CHANNEL`（bot 须是频道管理员）则同时发公开频道。
+- **访问统计**：`api/routes/traffic.py` + `page_views` 表；前端 Layout 每次换路由 sendBeacon（localStorage 随机 vid、首访 referrer 主机、utm_source、屏宽、语言；无 cookie/IP）；后台 /admin 新增流量面板（访客/浏览/来源/页面/个股/utm/设备、预览周日邮件）。`GET /site/config` 读 `.env` 的 `COMMUNITY_URL`、`TELEGRAM_CHANNEL_URL`，页脚有值才显示。
+- **SEO**：首页 JSON-LD（WebSite+SearchAction、Organization）。Google Search Console 仍未提交：Claude in Chrome 扩展只装在 USC 那个 Chrome 用户里，Justin 个人 Gmail 在「Justin」用户——需要在那个用户里装扩展并连接（list_connected_browsers 只见 1 个）。
+
 ## 7. Repo 索引（省 token，别每次全文扫）
 
 已用 **graphify** 建好结构索引：`graphify-out/graph.json`（1005 nodes / 2339 edges）。

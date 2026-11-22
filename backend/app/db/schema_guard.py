@@ -119,6 +119,24 @@ DDL_STATEMENTS: list[str] = [
     "ALTER TABLE predictions ADD COLUMN IF NOT EXISTS prob_move DOUBLE PRECISION",
     # Oracle: 'news' (read out of an article by the LLM) or 'disclosure' (13F, PTR, ARK)
     "ALTER TABLE oracle_signals ADD COLUMN IF NOT EXISTS kind TEXT",
+    # first-party visit counting (api/routes/traffic.py): no cookies, no IP, no names
+    """
+    CREATE TABLE IF NOT EXISTS page_views (
+        id       BIGSERIAL PRIMARY KEY,
+        at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        path     TEXT NOT NULL,
+        ref_host TEXT,
+        utm      TEXT,
+        vid      TEXT NOT NULL,
+        device   TEXT,
+        lang     TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_page_views_at ON page_views (at)",
+    # the Sunday "earnings week ahead" email (services/newsletter.py)
+    "ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS newsletter BOOLEAN NOT NULL DEFAULT TRUE",
+    "ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS unsub_token TEXT",
+    "UPDATE platform_users SET unsub_token = md5(random()::text || id::text) WHERE unsub_token IS NULL",
     "CREATE INDEX IF NOT EXISTS idx_oracle_fts ON oracle_signals (figure, ticker, sentiment, detected_at)",
 ]
 
