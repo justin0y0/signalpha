@@ -42,3 +42,16 @@ def remove(db: Session, email: str, ticker: str) -> list[str]:
     )
     db.commit()
     return get(db, email)
+
+
+def replace(db: Session, email: str, tickers: list[str]) -> list[str]:
+    """Set the whole list (the browser keeps the canonical copy and syncs it here)."""
+    import re
+    email = email.lower().strip()
+    clean = sorted({t.upper().strip() for t in tickers if re.fullmatch(r"[A-Za-z][A-Za-z0-9.\-]{0,7}", t.strip())})[:MAX_PER_USER]
+    db.execute(text("DELETE FROM user_watchlist WHERE email = :e AND ticker <> ALL(:t)"), {"e": email, "t": clean})
+    for t in clean:
+        db.execute(text("""INSERT INTO user_watchlist(email, ticker) VALUES (:e, :t)
+                           ON CONFLICT (email, ticker) DO NOTHING"""), {"e": email, "t": t})
+    db.commit()
+    return get(db, email)

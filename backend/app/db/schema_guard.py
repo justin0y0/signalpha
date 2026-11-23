@@ -137,6 +137,16 @@ DDL_STATEMENTS: list[str] = [
     "ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS newsletter BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS unsub_token TEXT",
     "UPDATE platform_users SET unsub_token = md5(random()::text || id::text) WHERE unsub_token IS NULL",
+    # sign-in sessions (one per device), from the email link (auth_service.verify)
+    """
+    CREATE TABLE IF NOT EXISTS user_sessions (
+        token      TEXT PRIMARY KEY,
+        email      TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        last_seen  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_user_sessions_email ON user_sessions (email)",
     "CREATE INDEX IF NOT EXISTS idx_oracle_fts ON oracle_signals (figure, ticker, sentiment, detected_at)",
 ]
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { StarButton } from '../components/StarButton'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUpRight, Search } from 'lucide-react'
 import { api } from '../api/client'
@@ -180,7 +181,7 @@ export function EarningsCalendarPage() {
                   {(openDays.has(g.date) || query ? g.rows : g.rows.slice(0, DAY_ROWS)).map((e) => (
                     <button key={e.ticker} type="button" className={`docket__row is-${e.move_tier ?? 'none'}`} onClick={() => open(e)}>
                       <span className="docket__name">
-                        <b>{e.ticker}</b>
+                        <b>{e.ticker}</b> <StarButton ticker={e.ticker} />
                         <small>{e.company_name ?? '—'}{e.sector ? <i> · {e.sector}</i> : null}</small>
                       </span>
                       <span>{e.report_time

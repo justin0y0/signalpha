@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { useT } from '../i18n'
+import { authHeaders, getSession, setSession, useAccount } from '../lib/account'
 
 // Value stays English — it is what the API stores and what the admin table reads.
 const ROLES = [
@@ -16,27 +18,30 @@ type Me = {
 
 export function AuthWidget() {
   const { t } = useT()
-  const [email, setEmail] = useState<string>(() => localStorage.getItem('sa_email') || '')
+  const { session } = useAccount()
   const [me, setMe] = useState<Me | null>(null)
   const [open, setOpen] = useState(false)
   const [menu, setMenu] = useState(false)
   const [form, setForm] = useState({ email: '', name: '', role: '', roleOther: '' })
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [msg, setMsg] = useState('')
+  const [sentTo, setSentTo] = useState('')
 
-  const loadMe = useCallback(async (e: string) => {
-    if (!e) return
+  // Signed in = a session token from the email link (lib/account). This used to trust an
+  // email typed into localStorage, and /auth/me answered for any address.
+  const loadMe = useCallback(async () => {
+    if (!getSession()) { setMe(null); return }
     try {
-      const r = await fetch('/api/v1/auth/me?email=' + encodeURIComponent(e))
+      const r = await fetch('/api/v1/auth/me', { headers: authHeaders() })
       if (r.ok) { const d = await r.json(); setMe(d.found ? d : null) }
-      else setMe(null)
+      else { setMe(null); if (r.status === 404) setSession(null) }
     } catch { /* keep prior */ }
   }, [])
 
-  useEffect(() => { if (email) loadMe(email) }, [email, loadMe])
+  useEffect(() => { loadMe() }, [session, loadMe])
 
   const submit = async () => {
-    if (!form.email.trim()) { setMsg('Please enter your email.'); setStatus('error'); return }
+    if (!form.email.trim()) { setMsg(t('auth.needEmail')); setStatus('error'); return }
     setStatus('sending'); setMsg('')
     const role = form.role === 'Other' ? (form.roleOther.trim() || 'Other') : form.role
     try {
@@ -45,18 +50,18 @@ export function AuthWidget() {
         body: JSON.stringify({ email: form.email, name: form.name, role }),
       })
       const d = await r.json()
-      if (d.ok === false) { setStatus('error'); setMsg(d.error || 'Something went wrong.'); return }
-      const e = form.email.trim().toLowerCase()
-      localStorage.setItem('sa_email', e); setEmail(e)
+      if (d.ok === false) { setStatus('error'); setMsg(d.error || t('auth.failed')); return }
+      setSentTo(form.email.trim().toLowerCase())
       setStatus('sent')
-      setMsg(d.verified ? "You're already verified — you're all set." : (d.message || ''))
-      loadMe(e)
     } catch {
-      setStatus('error'); setMsg('Network error — please try again.')
+      setStatus('error'); setMsg(t('auth.network'))
     }
   }
 
-  const signOut = () => { localStorage.removeItem('sa_email'); setEmail(''); setMe(null); setMenu(false) }
+  const signOut = async () => {
+    try { await fetch('/api/v1/auth/logout', { method: 'POST', headers: authHeaders() }) } catch { /* local sign-out anyway */ }
+    setSession(null); setMe(null); setMenu(false)
+  }
   const reset = () => { setStatus('idle'); setMsg(''); setForm({ email: '', name: '', role: '', roleOther: '' }) }
 
   return (
@@ -83,6 +88,7 @@ export function AuthWidget() {
                 <a className="sa-menu-btn" href={me.tg_link} target="_blank" rel="noreferrer">Connect Telegram →</a>
               )}
               {me.tg_connected && <div className="sa-menu-row ok">✓ Telegram connected</div>}
+              <Link className="sa-menu-row" to="/radar" onClick={() => setMenu(false)}>★ {t('nav.radar')}</Link>
               <button className="sa-menu-out" onClick={signOut}>{t('auth.signOut')}</button>
             </div>
           )}
@@ -98,7 +104,7 @@ export function AuthWidget() {
               <div className="sa-done">
                 <div className="sa-check">✓</div>
                 <h3 className="sa-title">{t('auth.checkInbox')}</h3>
-                <p className="sa-sub">{t('auth.sentTo')} <b className="sa-em">{email}</b>. {t('auth.sentBody')}</p>
+                <p className="sa-sub">{t('auth.sentTo')} <b className="sa-em">{sentTo}</b>. {t('auth.sentBody')}</p>
                 <div className="sa-spam">
                   {t('auth.notThere')} <b>{t('auth.checkSpam')}</b> {t('auth.markNotSpam')}
                 </div>

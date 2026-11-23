@@ -204,7 +204,7 @@ def newsletter_job() -> None:
 
 
 scheduler.add_job(newsletter_job, CronTrigger(day_of_week="sun", hour=18, minute=0, timezone=TZ),
-                  id="newsletter", max_instances=1, coalesce=True)
+                  id="newsletter", max_instances=1, coalesce=True, misfire_grace_time=6 * 3600)
 
 
 def telegram_digest_job() -> None:
@@ -220,6 +220,22 @@ def telegram_digest_job() -> None:
 
 scheduler.add_job(telegram_digest_job, CronTrigger(day_of_week="mon-fri", hour=9, minute=40, timezone=TZ),
                   id="telegram_digest", max_instances=1, coalesce=True)
+
+
+def watch_alerts_job() -> None:
+    """Evening alerts for members' watchlists (backend/app/services/radar.py)."""
+    from backend.app.db.session import SessionLocal
+    from backend.app.services.radar import evening_alerts
+
+    try:
+        with SessionLocal() as db:
+            print("watch alerts", evening_alerts(db), flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print("watch alerts failed:", exc, flush=True)
+
+
+scheduler.add_job(watch_alerts_job, CronTrigger(day_of_week="mon-fri", hour=17, minute=20, timezone=TZ),
+                  id="watch_alerts", max_instances=1, coalesce=True, misfire_grace_time=1800)
 # Connections without a working on-close order (paper accounts, moomoo — see uses_moc) close
 # at market at 15:58:20.
 scheduler.add_job(autopilot_job, CronTrigger(day_of_week="mon-fri", hour=15, minute=58, second=20, timezone=TZ),

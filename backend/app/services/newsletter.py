@@ -78,7 +78,7 @@ def _row(r: dict) -> str:
             f'<td style="padding:6px 8px;text-align:right">{implied}</td></tr>')
 
 
-def render(c: dict, unsub_url: str) -> tuple[str, str, str]:
+def render(c: dict, unsub_url: str, mine: list[dict] | None = None) -> tuple[str, str, str]:
     mon, fri = c["week"]
     subject = f"Earnings week of {mon:%b %-d}: {len(c['flagged'])} reports flagged for a big move"
     head = ('<tr style="color:#7d7568;font-size:11px;text-transform:uppercase;letter-spacing:.08em">'
@@ -92,6 +92,15 @@ def render(c: dict, unsub_url: str) -> tuple[str, str, str]:
     live = c.get("live") or {}
     rec = (f" Since October 12, {live['hit']} of {live['n']} flagged reports did ({live['hit'] / live['n']:.0%}), "
            f"against {live['all_hit'] / max(live['all_n'], 1):.0%} of all {live['all_n']} reports." if live.get("n") else "")
+    mine_html = ""
+    if mine:
+        rs = "".join(
+            f'<tr><td style="padding:6px 8px;font-family:monospace;font-weight:700"><a href="{SITE}/predict/{m["ticker"]}?utm_source=newsletter" '
+            f'style="color:#e7b75c;text-decoration:none">{m["ticker"]}</a></td>'
+            f'<td style="padding:6px 8px;color:#a8a293">{datetime.fromisoformat(m["next"]["date"]):%a %b %-d}, {WHEN.get(m["next"]["session"] or "", "time TBA")}</td>'
+            f'<td style="padding:6px 8px;text-align:right">{(m["next"]["prob_move"] or 0) * 100:.0f}% risk{" · flagged" if m["next"]["tier"] == "breakout" else ""}</td>'
+            f'<td style="padding:6px 8px;text-align:right">{"±%.1f%%" % (m["band"] * 100) if m.get("band") else "—"}</td></tr>' for m in mine)
+        mine_html = f'<h2 style="font-size:15px;margin:22px 0 6px">Your stocks reporting this week</h2><table width="100%" style="border-collapse:collapse;font-size:13px">{rs}</table>'
     names = {"signalpha_ml": "SignAlpha ML", "base_rate": "Base rate", "qwen3": "Qwen3", "gpt_oss_120b": "GPT-OSS-120B",
              "options_market": "Options market", "claude": "Claude"}
     arena = "".join(f"<li>{names.get(a['forecaster'], a['forecaster'])}: Brier {float(a['brier']):.3f} on {a['n']} reports</li>"
@@ -102,7 +111,7 @@ def render(c: dict, unsub_url: str) -> tuple[str, str, str]:
 <div style="font-size:11px;letter-spacing:.22em;color:#e7b75c;text-transform:uppercase">SignAlpha · earnings week ahead</div>
 <h1 style="font-size:22px;font-weight:600;margin:10px 0 6px">{mon:%b %-d} – {fri:%b %-d}: {c['total']} reports from companies over $2B</h1>
 <p style="color:#a8a293;line-height:1.55">The model flags a report when it expects a move bigger than the stock's usual earnings move.{rec}</p>
-<h2 style="font-size:15px;margin:22px 0 6px">Flagged for a big move</h2>
+{mine_html}<h2 style="font-size:15px;margin:22px 0 6px">Flagged for a big move</h2>
 <table width="100%" style="border-collapse:collapse;font-size:13px">{head}{''.join(_row(r) for r in c['flagged']) or '<tr><td style="padding:8px;color:#a8a293">None this week.</td></tr>'}</table>
 <h2 style="font-size:15px;margin:22px 0 6px">The biggest names reporting</h2>
 <table width="100%" style="border-collapse:collapse;font-size:13px">{head}{''.join(_row(r) for r in c['biggest'])}</table>
@@ -125,8 +134,12 @@ def send_weekly(db: Session) -> dict[str, Any]:
     users = db.execute(text("""SELECT email, unsub_token FROM platform_users
                                WHERE verified AND newsletter AND unsub_token IS NOT NULL""")).all()
     sent = 0
+    from backend.app.services import radar
+    mon, fri = c["week"]
     for email, tok in users:
-        subject, body, plain = render(c, f"{_base_url()}/api/v1/auth/unsubscribe?token={tok}")
+        watch = [r[0] for r in db.execute(text("SELECT ticker FROM user_watchlist WHERE email=:e"), {"e": email}).all()]
+        mine = [r for r in radar.rows(db, watch) if r.get("next") and str(mon) <= r["next"]["date"] <= str(fri)] if watch else []
+        subject, body, plain = render(c, f"{_base_url()}/api/v1/auth/unsubscribe?token={tok}", mine)
         if _send_email(email, subject, body, plain):
             sent += 1
     log.info("newsletter: %s of %s sent", sent, len(users))

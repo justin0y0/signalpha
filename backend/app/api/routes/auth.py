@@ -1,5 +1,5 @@
 """Account signup / email verification / lightweight 'me' / admin user list."""
-import os, html, logging
+import os, html, json, logging
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
@@ -20,12 +20,30 @@ def register(req: RegReq):
     return A.register(req.email, req.name, req.role)
 
 
+class LoginReq(BaseModel):
+    email: str
+
+
+@router.post("/login")
+def login(req: LoginReq):
+    """Email a sign-in link (or a verification link to a new address)."""
+    return A.login(req.email)
+
+
 @router.get("/me")
-def me(email: str = ""):
-    u = A.me(email)
+def me(x_session: str = Header(default="")):
+    # By session only. This answered any ?email= with that account's Telegram link,
+    # which let a stranger bind their own Telegram to someone else's account.
+    u = A.user_by_session(x_session)
     if not u:
         return JSONResponse({"found": False}, status_code=404)
     return {"found": True, **u}
+
+
+@router.post("/logout")
+def logout(x_session: str = Header(default="")):
+    A.logout(x_session)
+    return {"ok": True}
 
 
 @router.get("/verify", response_class=HTMLResponse)
@@ -36,8 +54,10 @@ def verify(token: str = ""):
         return HTMLResponse(_page(base, "Link expired", "This verification link is no longer valid. Head back and sign up again.", None), status_code=400)
     name = res.get("name") or ""
     return HTMLResponse(_page(base, "You're in" + (f", {html.escape(name)}" if name else ""),
-        "Your email is verified. Every Sunday you will get the week's earnings that the model flags; connect Telegram to get each trading morning's calls at 9:40 New York time. Free during the beta.",
-        res.get("tg_link")))
+        "You are signed in. Star the stocks you hold and you will hear the evening before each of them reports, "
+        "with its breakout risk, and after it reports, how far it moved. Every Sunday: the week's flagged earnings. "
+        "Connect Telegram to get alerts there too. Free during the beta.",
+        res.get("tg_link"), open_url=f"{base}/radar#s={res['session']}"))
 
 
 def _check_admin(tok):
@@ -52,7 +72,7 @@ def admin_users(x_admin_token: str = Header(default=""), limit: int = 500):
     return A.list_users(limit)
 
 
-def _page(base, title, body, tg_link):
+def _page(base, title, body, tg_link, open_url=None):
     tg_btn = (f'<a class="btn tg" href="{html.escape(tg_link)}">Connect Telegram &rarr;</a>'
               if tg_link else "")
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
@@ -75,7 +95,8 @@ p{{color:#8a99b0;font-size:15px;line-height:1.6;margin-bottom:26px}}
 <h1>{title}</h1>
 <p>{body}</p>
 {tg_btn}
-<a class="btn ghost" href="{base}/oracle">Open SignAlpha</a>
+<a class="btn ghost" href="{html.escape(open_url or base + '/')}">Open SignAlpha &rarr;</a>
+{f'<script>setTimeout(function(){{location.replace({json.dumps(open_url)})}}, 4000)</script>' if open_url and not tg_link else ''}
 </div></body></html>"""
 
 

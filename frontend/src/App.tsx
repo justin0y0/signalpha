@@ -16,6 +16,7 @@ import { PulsePage } from './pages/PulsePage'
 import { MarketsPage } from './pages/MarketsPage'
 import { PredictionDeepDivePage } from './pages/PredictionDeepDivePage'
 import { AdminPage } from './pages/AdminPage'
+import { RadarPage } from './pages/RadarPage'
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route path="/" element={<EarningsCalendarPage />} />
         <Route path="/brief" element={<BriefPage />} />
+        <Route path="/radar" element={<RadarPage />} />
         <Route path="/arena" element={<ArenaPage />} />
         <Route path="/pro" element={<PricingPage />} />
         <Route path="/pricing" element={<Navigate to="/pro" replace />} />

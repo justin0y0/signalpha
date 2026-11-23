@@ -153,8 +153,11 @@ def register(email, name="", role=""):
         row = db.execute(text("SELECT id, verified, tg_token FROM platform_users WHERE email=:e"),
                          {"e": email}).fetchone()
         if row and row.verified:
-            return {"ok": True, "verified": True, "tg_link": _tg_link(row.tg_token),
-                    "message": "You're already verified."}
+            # Used to answer with the account's Telegram link — which let anyone who typed
+            # someone's address bind their own Telegram to it. A known address now gets a
+            # sign-in link by email; the answer is the same either way.
+            db.close()
+            return login(email)
         if row:
             ttok = row.tg_token or ttok
             db.execute(text("UPDATE platform_users SET name=:n, role=:r, verify_token=:v, tg_token=:t WHERE email=:e"),
@@ -183,10 +186,66 @@ def verify(token):
                          {"v": token}).fetchone()
         if not row:
             return None
-        db.execute(text("""UPDATE platform_users SET verified=TRUE, verified_at=now(),
+        db.execute(text("""UPDATE platform_users SET verified=TRUE, verified_at=COALESCE(verified_at, now()),
             verify_token=NULL, last_seen=now() WHERE id=:i"""), {"i": row.id})
+        sess = secrets.token_urlsafe(32)
+        db.execute(text("INSERT INTO user_sessions (token, email) VALUES (:t, :e)"), {"t": sess, "e": row.email})
         db.commit()
-        return {"email": row.email, "name": row.name, "tg_link": _tg_link(row.tg_token)}
+        return {"email": row.email, "name": row.name, "tg_link": _tg_link(row.tg_token), "session": sess}
+    finally:
+        db.close()
+
+
+def login(email):
+    """Email a one-time sign-in link to a known address; register an unknown one. The
+    reply does not say which happened."""
+    _ensure()
+    email = (email or "").strip().lower()
+    if not EMAIL_RE.match(email):
+        return {"ok": False, "error": "Enter a valid email address."}
+    db = SessionLocal()
+    try:
+        row = db.execute(text("SELECT id, name FROM platform_users WHERE email=:e"), {"e": email}).fetchone()
+        if not row:
+            db.close()
+            return register(email)
+        tok = secrets.token_urlsafe(24)
+        db.execute(text("UPDATE platform_users SET verify_token=:v WHERE id=:i"), {"v": tok, "i": row.id})
+        db.commit()
+        name = row.name
+    finally:
+        db.close()
+    link = f"{_base_url()}/api/v1/auth/verify?token={tok}"
+    _send_email(email, "Your SignAlpha sign-in link", _verify_email_html(name, link).replace(
+        "Confirm your email", "Sign in to SignAlpha").replace(
+        "please confirm this email address to activate your SignAlpha account.", "use this link to sign in on this device.").replace(
+        ">Confirm email<", ">Sign in<"))
+    return {"ok": True, "verified": False, "message": "Check your email for a link."}
+
+
+def user_by_session(token):
+    """The account a session token belongs to (touching its last-seen), or None."""
+    _ensure()
+    if not token or len(token) < 20:
+        return None
+    db = SessionLocal()
+    try:
+        row = db.execute(text("SELECT email FROM user_sessions WHERE token=:t"), {"t": token}).fetchone()
+        if not row:
+            return None
+        db.execute(text("UPDATE user_sessions SET last_seen=now() WHERE token=:t"), {"t": token})
+        db.execute(text("UPDATE platform_users SET last_seen=now() WHERE email=:e"), {"e": row.email})
+        db.commit()
+        return me(row.email)
+    finally:
+        db.close()
+
+
+def logout(token):
+    db = SessionLocal()
+    try:
+        db.execute(text("DELETE FROM user_sessions WHERE token=:t"), {"t": token or ""})
+        db.commit()
     finally:
         db.close()
 

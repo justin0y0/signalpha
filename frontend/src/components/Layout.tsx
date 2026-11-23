@@ -12,6 +12,8 @@ import { JourneyRail } from './JourneyRail'
 import { useBuildCheck } from '../hooks/useBuildCheck'
 import { useSpotlight } from '../hooks/useSpotlight'
 import { DESKS, JOURNEY, META } from '../lib/journey'
+import { captureSession, syncWatchlist, useAccount } from '../lib/account'
+import '../pages/RadarPage.css'
 
 /**
  * The shell every page lives in: masthead, tape, page, journey rail.
@@ -63,6 +65,9 @@ export function Layout() {
   useSpotlight()
 
   useEffect(() => { setOpen(false); window.scrollTo({ top: 0 }) }, [location.pathname])
+  // the email link lands with #s=<session>; afterwards keep this browser's list in sync
+  useEffect(() => { captureSession(); syncWatchlist() }, [])
+  const { watchlist } = useAccount()
   // A title per page for the browser tab, history and crawlers that run the app (the
   // server-side one comes from api/routes/seo.py for the first load).
   useEffect(() => {
@@ -71,7 +76,7 @@ export function Layout() {
     const name = stock ? `${decodeURIComponent(stock[1]).toUpperCase()} earnings`
       : ({ '/brief': t('nav.brief'), '/arena': t('nav.arena'), '/model': t('nav.model'), '/strategy': t('nav.strategy'),
            '/autopilot': t('nav.autopilot'), '/library': t('nav.library'), '/markets': t('nav.markets'), '/oracle': t('nav.oracle'),
-           '/pro': t('nav.pro'), '/about': t('nav.about'), '/contact': t('nav.contact'), '/legal': t('nav.legal') } as Record<string, string>)[p]
+           '/pro': t('nav.pro'), '/about': t('nav.about'), '/radar': t('nav.radar'), '/contact': t('nav.contact'), '/legal': t('nav.legal') } as Record<string, string>)[p]
     document.title = name ? `${name} · SignAlpha` : 'SignAlpha · Earnings season, on autopilot'
   }, [location.pathname, t])
   // Anonymous visit count (api/routes/traffic.py): a random id kept in this browser, the
@@ -152,6 +157,9 @@ export function Layout() {
               <Search size={13} /> <span className="kbd-btn__txt">{t('cmdk.button')}</span> <kbd>⌘K</kbd>
             </button>
             <LocaleToggle />
+            <NavLink to="/radar" className={({ isActive }) => `mast-radar${isActive ? ' active' : ''}`}>
+              ★ <span>{t('nav.radar')}</span>{watchlist.length > 0 && <i>{watchlist.length}</i>}
+            </NavLink>
             <AuthWidget />
             <button className="nav-burger" onClick={() => setOpen((o) => !o)} aria-label="Menu">
               {open ? <X size={20} /> : <Menu size={20} />}

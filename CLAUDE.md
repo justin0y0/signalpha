@@ -631,6 +631,13 @@ HANDOFF.md §5 的 10 个 bug 里：#2/#3/#4/#7/#8 已修。#5（Oracle 不出�
 - **社群**：`.env` 设 `COMMUNITY_URL`（Discord 邀请）、`TELEGRAM_CHANNEL_URL`、`TELEGRAM_PUBLIC_CHANNEL=@signalphaa`（页脚已显示）。bot 还不是频道管理员（getChatMember → member list is inaccessible），早报发不进频道，需 Justin 加管理员。
 - **Chrome**：现在连着两个 Claude 扩展（USC 用户 + 个人 Google 用户），新会话要 list_connected_browsers 后让 Justin 选。
 
+### 6v. 2026-11-22：我的自选（/radar）、邮件登录会话、晚间提醒；修两个账户安全洞
+
+- **安全洞**：`/auth/me?email=` 对任何邮箱返回该账户的 Telegram 绑定链接（陌生人可把自己的 TG 绑到别人账户截走提醒）；`/watchlist?email=` 任何人可读写别人的自选。现在：`/auth/login`（已知邮箱发一次性登录链接、新邮箱走注册，回复不区分）→ `/auth/verify` 建 `user_sessions` 会话（每设备一条），页面跳 `/radar#s=<token>`，前端 `lib/account.captureSession()` 存 localStorage 并清掉地址栏；`/auth/me`、`/me/watchlist`（GET/PUT 整表）、`/brief` 个性化都只认 `X-Session`；`/auth/logout`。register 对已验证邮箱改为发登录链接，不再返回 tg_link。
+- **我的自选**：`lib/account`（浏览器 localStorage `sa_watch` 为准，登录后合并并同步到账户）、`components/StarButton`（个股页头、日历行）、`pages/RadarPage`（下次财报日期/时段/几天后、模型大动概率+是否标记、平时波动、期权定价、上次反应×平时倍数、标记是否命中；加代码搜索；登录与提醒状态）、顶栏「★ 我的自选 n」。数据 `GET /radar?tickers=`（`services/radar.rows`，日历没有的用 earnings_surprises 的 Yahoo 预计日期，标 expected、不打分）。
+- **晚间提醒**：`radar.evening_alerts`，工作日 17:20 ET：给有自选的已验证用户发「今天发了财报的实际涨跌 vs 平时」+「下个收盘前要发财报的风险」，邮件（newsletter 开）+ Telegram（已绑），没事不发。周日邮件加「你的自选本周财报」。newsletter 任务加 misfire_grace 6h（11-22 因重启错过一次）。
+- Discord 邀请已设永久；bot 已是 @signalphaa 频道管理员（9:40 早报会同时发频道）。
+
 ## 7. Repo 索引（省 token，别每次全文扫）
 
 已用 **graphify** 建好结构索引：`graphify-out/graph.json`（1005 nodes / 2339 edges）。

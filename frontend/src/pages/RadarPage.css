@@ -1,0 +1,43 @@
+/* My stocks (RadarPage). Night Edition tokens only. */
+.radar__add { position: relative; display: grid; gap: 0.6rem; }
+.radar__search { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-card); padding: 0.55rem 0.8rem; color: var(--text-tertiary); max-width: 28rem; }
+.radar__search input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 0.9rem; }
+.radar__hits { position: absolute; top: 2.9rem; left: 0; z-index: 20; width: min(28rem, 100%); list-style: none; margin: 0; padding: 0.25rem; background: var(--bg-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.radar__hits button { width: 100%; display: flex; gap: 0.6rem; align-items: baseline; text-align: left; padding: 0.45rem 0.55rem; background: transparent; border: 0; color: var(--text-primary); cursor: pointer; border-radius: 4px; }
+.radar__hits button:hover { background: var(--bg-3); }
+.radar__hits b { font-family: var(--font-mono); min-width: 3.6rem; }
+.radar__hits span { color: var(--text-tertiary); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radar__suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--text-tertiary); }
+.radar__suggest .chip { font: 600 0.66rem var(--font-mono); letter-spacing: 0.04em; padding: 0.3rem 0.55rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.radar__suggest .chip:hover { border-color: var(--signal); color: var(--text-primary); }
+.radar__table td { vertical-align: top; }
+.radar__tk { font-family: var(--font-mono); font-weight: 700; color: var(--text-primary); text-decoration: none; }
+.radar__tk:hover { color: var(--signal); }
+.radar__name { display: block; font-size: 0.72rem; color: var(--text-tertiary); max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radar__sub { display: block; font-size: 0.72rem; color: var(--text-tertiary); }
+.radar__last .radar__sub { display: inline; }
+.radar__flag { display: block; font: 600 0.56rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--signal); }
+.radar__table .is-signal { color: var(--signal); }
+.radar__table .is-up { color: var(--up); }
+.radar__table .is-down { color: var(--down); }
+.radar__rm { background: transparent; border: 0; color: var(--text-muted); cursor: pointer; padding: 0.2rem; }
+.radar__rm:hover { color: var(--down); }
+.radar__alerts { display: grid; gap: 0.5rem; padding: 1.1rem 1.2rem; border-radius: var(--radius-md); }
+.radar__alerts h3 { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-family: var(--font-display); font-weight: 450; font-size: 1.15rem; }
+.radar__alerts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; font-size: 0.85rem; }
+.radar__alerts li { display: flex; align-items: center; gap: 0.4rem; }
+.radar__alerts p { margin: 0; font-size: 0.85rem; line-height: 1.5; }
+.radar__form div { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.radar__form input { flex: 1; min-width: 12rem; padding: 0.55rem 0.7rem; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--bg-0, transparent); color: inherit; font: inherit; }
+.radar__fine { font-size: 0.72rem !important; opacity: 0.75; margin-top: 0.4rem !important; }
+.radar__err { color: var(--down); }
+/* the star, wherever a stock is shown */
+.star-btn { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-muted); cursor: pointer; padding: 0.15rem; border-radius: 4px; line-height: 1; }
+.star-btn:hover, .star-btn:focus-visible { color: var(--signal); outline: none; }
+.star-btn.is-on { color: var(--signal); }
+.star-btn.has-label { border: 1px solid var(--border-strong); padding: 0.35rem 0.6rem; font: 600 0.62rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.star-btn.has-label.is-on { border-color: var(--signal); color: var(--signal); }
+.mast-radar { display: inline-flex; align-items: center; gap: 0.35rem; font: 600 0.64rem var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); text-decoration: none; padding: 0.42rem 0.6rem; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); white-space: nowrap; }
+.mast-radar:hover, .mast-radar.active { color: var(--text-primary); border-color: var(--signal); }
+.mast-radar i { font-style: normal; color: var(--signal); }
+@media (max-width: 760px) { .mast-radar span { display: none; } }

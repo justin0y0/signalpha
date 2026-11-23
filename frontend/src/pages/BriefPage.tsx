@@ -7,6 +7,7 @@ import { Num } from '../components/ui/Num'
 import { parseLocalDate } from '../utils/date'
 import { pct } from '../hooks/useHeadline'
 import { useT } from '../i18n'
+import { authHeaders, useAccount } from '../lib/account'
 import './BriefPage.css'
 
 /**
@@ -67,20 +68,19 @@ export function BriefPage() {
   const mode = params.get('view') === 'week' ? 'week' : 'today'
   const setMode = (m: 'today' | 'week') => { const n = new URLSearchParams(params); n.set('view', m); setParams(n, { replace: true }) }
   const [error, setError] = useState<string | null>(null)
-  const email = (() => { try { return localStorage.getItem('sa_email') } catch { return null } })()
+  const { session } = useAccount()
 
   const load = useCallback(async () => {
     try {
       const qs = new URLSearchParams({ horizon_days: '7' })
-      if (email) qs.set('email', email)
-      const r = await fetch(`/api/v1/brief?${qs.toString()}`)
+      const r = await fetch(`/api/v1/brief?${qs.toString()}`, { headers: authHeaders() })
       if (!r.ok) throw new Error(await r.text())
       setData(await r.json())
       setError(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'failed to load brief')
     }
-  }, [email])
+  }, [session])
   useEffect(() => { load() }, [load])
   useEffect(() => {
     fetch('/api/v1/playbook/live?days=7').then((r) => (r.ok ? r.json() : null)).then((d) => setReacted(d?.reports ?? [])).catch(() => {})

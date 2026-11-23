@@ -13,6 +13,7 @@ import { OnDemandDossier } from '../components/OnDemandDossier'
 import { ReactionHistory } from '../components/ReactionHistory'
 import { EarningsSchedule } from '../components/EarningsSchedule'
 import { CompanyFinancials } from '../components/CompanyFinancials'
+import { StarButton } from '../components/StarButton'
 import { useT } from '../i18n'
 import './DossierPage.css'
 
@@ -89,7 +90,7 @@ export function PredictionDeepDivePage() {
             {data.report_time && <span className={`when-chip when-chip--${data.report_time.toLowerCase()}`}>{t(`when.${data.report_time.toLowerCase()}` as 'when.bmo')}</span>}
             <span className="dossier__when">{when}</span>
           </div>
-          <h1 className="ticker-symbol">{data.ticker}</h1>
+          <h1 className="ticker-symbol">{data.ticker} <StarButton ticker={data.ticker} label /></h1>
           <p className="ticker-name">{data.company_name ?? '—'}</p>
         </div>
         <PriceTicker ticker={data.ticker} />
