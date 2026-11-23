@@ -624,6 +624,13 @@ HANDOFF.md §5 的 10 个 bug 里：#2/#3/#4/#7/#8 已修。#5（Oracle 不出�
 - **访问统计**：`api/routes/traffic.py` + `page_views` 表；前端 Layout 每次换路由 sendBeacon（localStorage 随机 vid、首访 referrer 主机、utm_source、屏宽、语言；无 cookie/IP）；后台 /admin 新增流量面板（访客/浏览/来源/页面/个股/utm/设备、预览周日邮件）。`GET /site/config` 读 `.env` 的 `COMMUNITY_URL`、`TELEGRAM_CHANNEL_URL`，页脚有值才显示。
 - **SEO**：首页 JSON-LD（WebSite+SearchAction、Organization）。Google Search Console 仍未提交：Claude in Chrome 扩展只装在 USC 那个 Chrome 用户里，Justin 个人 Gmail 在「Justin」用户——需要在那个用户里装扩展并连接（list_connected_browsers 只见 1 个）。
 
+### 6u. 2026-11-22：Google Search Console 上线、www 跳转、社群链接
+
+- **Search Console**（Justin 的个人 Google 账号，网址前缀资源 `https://signalpha.app/`）：HTML 文件验证（`frontend/public/google1259efdb4d7e08bf.html`，**不能删**）+ index.html 里的 meta 标签作备份；sitemap 提交成功，发现 3,265 页；手动请求收录：首页、/arena、/library、/oracle、/strategy、/autopilot、/predict/NVDA、TSLA、AAPL（每天配额约 10 个）。
+- **重复内容**：Google 把 `www.signalpha.app` 选为规范网址，`signalpha.app` 判为「重复、未收录」——nginx 原来两个域名都直接出页面。现在 443 server 里 www → 301 到 apex；首页 "/" 也走 `/seo/render`，带 canonical；/contact、/legal 也有专属 head；`/seo/render`、`/sitemap.xml` 接受 HEAD（之前 405）。
+- **社群**：`.env` 设 `COMMUNITY_URL`（Discord 邀请）、`TELEGRAM_CHANNEL_URL`、`TELEGRAM_PUBLIC_CHANNEL=@signalphaa`（页脚已显示）。bot 还不是频道管理员（getChatMember → member list is inaccessible），早报发不进频道，需 Justin 加管理员。
+- **Chrome**：现在连着两个 Claude 扩展（USC 用户 + 个人 Google 用户），新会话要 list_connected_browsers 后让 Justin 选。
+
 ## 7. Repo 索引（省 token，别每次全文扫）
 
 已用 **graphify** 建好结构索引：`graphify-out/graph.json`（1005 nodes / 2339 edges）。

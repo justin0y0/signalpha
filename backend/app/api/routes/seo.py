@@ -30,6 +30,9 @@ SITE = "https://signalpha.app"
 INDEXNOW_KEY = "ff81af36f5c936fc8339fe171d23640d"
 ET = ZoneInfo("America/New_York")
 
+HOME = ("SignAlpha — earnings calendar, breakout risk and the exact time each company reports",
+        "Every US earnings report for the next 90 days, scored for the chance of an unusually big move, with the exact "
+        "release time from the SEC, sealed AI forecasts, backtested strategies and paper-trading Autopilot. Free.")
 PAGES: dict[str, tuple[str, str]] = {
     "/arena": ("Earnings Arena — AI models vs. the options market, sealed before the bell",
                "Before each earnings report, GPT-OSS, Qwen, our ML model, the options market and a base rate each give the "
@@ -57,6 +60,8 @@ PAGES: dict[str, tuple[str, str]] = {
                  "commodities and crypto."),
     "/pro": ("SignAlpha Pro", "Research is free, and so is Autopilot on paper. Pro is for trading earnings season with real money."),
     "/about": ("About SignAlpha", "An earnings-season research site that publishes every result, including the failures."),
+    "/contact": ("Contact SignAlpha", "Questions, bugs or ideas — write to us."),
+    "/legal": ("Terms and privacy", "Terms of use and privacy notice for SignAlpha."),
 }
 
 
@@ -122,7 +127,7 @@ def _inject(page: str, path: str, title: str, desc: str) -> str:
     return page.replace("</head>", f'<link rel="canonical" href="{url}" />\n</head>', 1)
 
 
-@router.get("/render", response_class=HTMLResponse, include_in_schema=False)
+@router.api_route("/render", methods=["GET", "HEAD"], response_class=HTMLResponse, include_in_schema=False)
 def render(path: str = Query(..., max_length=80), db: Session = Depends(get_db)):
     path = "/" + path.strip("/")
     meta = None
@@ -143,6 +148,8 @@ def render(path: str = Query(..., max_length=80), db: Session = Depends(get_db))
                 except Exception:  # noqa: BLE001
                     pass
         path = f"/predict/{m.group(1).upper()}"
+    elif path == "/":
+        meta = HOME
     elif path in PAGES:
         title, desc = PAGES[path]
         meta = (f"{title} | SignAlpha", desc)
@@ -155,7 +162,7 @@ def render(path: str = Query(..., max_length=80), db: Session = Depends(get_db))
     return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
-@router.get("/sitemap.xml", include_in_schema=False)
+@router.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
 def sitemap(db: Session = Depends(get_db)):
     today = datetime.now(ET).date()
     tickers = [r[0] for r in db.execute(text("""SELECT DISTINCT ticker FROM earnings_events
