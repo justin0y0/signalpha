@@ -157,6 +157,11 @@ def gen_pre_run(db: Session, today: date | None = None) -> dict[str, Any]:
         LEFT JOIN predictions p ON p.ticker=e.ticker AND p.earnings_date=e.earnings_date
         WHERE (e.earnings_date=:r AND e.report_time IN ('BMO','DMH')) OR (e.earnings_date=:d0 AND e.report_time='AMC')"""),
         {"r": react, "d0": d0}).mappings().all()
+    # the calendar re-lists some quarters week after week (BHP, LOT, CURR): don't buy into
+    # a date that is a re-listing rather than a report (data_pipeline.universe._rolled)
+    from data_pipeline.universe import ROLLS_DDL, _rolled
+    db.execute(text(ROLLS_DDL))
+    rows = [r for r in rows if not _rolled(db, r["ticker"], r["earnings_date"], today)]
     n = 0
     for r in rows:
         n += _emit(db, "pre_run", r["ticker"], "LONG", today, "close", react, "close",

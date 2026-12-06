@@ -369,6 +369,8 @@ def sync_calendar(days: int = 45) -> dict:
     with SessionLocal() as s:
         names = {r["ticker"]: dict(r) for r in s.execute(text(
             "SELECT * FROM universe WHERE listed AND tier IN ('core','large','mid','small')")).mappings()}
+        s.execute(text(ROLLS_DDL))
+        s.commit()
     today = date.today()
     found: dict[str, tuple[date, str | None]] = {}
     for i in range(days):
@@ -387,10 +389,18 @@ def sync_calendar(days: int = 45) -> dict:
             if t in names and t not in found:
                 found[t] = (d, NASDAQ_TIME.get(row.get("time") or ""))
         time.sleep(0.3)
-    added = moved = 0
+    added = moved = rolled = 0
     with SessionLocal() as s:
         for t, (d, rt) in found.items():
             u = names[t]
+            # Nasdaq keeps re-listing a quarter it is still waiting on (foreign filers,
+            # half-yearly reporters) one week later, every week: BHP "reported" on 11-17,
+            # 11-24, 12-01, 12-08. See _rolled / drop_phantoms.
+            if _rolled(s, t, d, today):
+                s.execute(text("""INSERT INTO calendar_rolls (ticker, earnings_date) VALUES (:t, :d)
+                                  ON CONFLICT DO NOTHING"""), {"t": t, "d": d})
+                rolled += 1
+                continue
             stale = s.execute(text("""SELECT earnings_date FROM earnings_events
                                       WHERE ticker=:t AND earnings_date >= :today AND earnings_date <> :d
                                         AND abs(earnings_date - :d) <= 20"""),
@@ -412,7 +422,121 @@ def sync_calendar(days: int = 45) -> dict:
                               ON CONFLICT (ticker, earnings_date) DO NOTHING"""), {"t": t, "d": d})
             added += res.rowcount
         s.commit()
-    return {"names": len(names), "found": len(found), "upserted": added, "moved": moved}
+    return {"names": len(names), "found": len(found), "upserted": added, "moved": moved, "rolled_skipped": rolled}
+
+
+PHANTOM_DAYS = 30
+# The weekly re-listing shows up once the live Nasdaq calendar is the source (2026). Older
+# history has real reports 31-44 days apart (a late 10-K, then an early Q1) and is left alone.
+PHANTOM_SINCE = date(2026, 6, 1)
+ROLLS_DDL = """CREATE TABLE IF NOT EXISTS calendar_rolls (
+    ticker TEXT NOT NULL, earnings_date DATE NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (ticker, earnings_date))"""
+# a past date counts as reported when Yahoo has the actual EPS for a report within 3 days of it
+_REAL = """EXISTS (SELECT 1 FROM earnings_surprises x WHERE x.ticker=e.ticker AND x.eps_actual IS NOT NULL
+                   AND abs(x.report_date - e.earnings_date) <= 3)"""
+
+
+def _rolled(s, t: str, d: date, today: date) -> bool:
+    """Is an upcoming date for `t` a re-listing rather than a report? Yes when the company
+    really reported (Yahoo has the actual EPS) within PHANTOM_DAYS before it, or when the
+    calendar has already rolled it at least twice in the five weeks before (BHP, LOT, CURR).
+    A single placeholder that passed without a report (CSIQ 11-12, then 12-03 for real)
+    does not block the real date."""
+    real = s.execute(text(f"""SELECT 1 FROM earnings_events e WHERE e.ticker=:t AND e.earnings_date < :today
+                              AND e.earnings_date >= :d - :w AND {_REAL} LIMIT 1"""),
+                     {"t": t, "today": today, "d": d, "w": PHANTOM_DAYS}).first()
+    if real:
+        return True
+    prior = s.execute(text("""SELECT count(*) FROM (
+        SELECT earnings_date FROM earnings_events WHERE ticker=:t AND earnings_date < :today AND earnings_date >= :d - 35
+        UNION SELECT earnings_date FROM calendar_rolls WHERE ticker=:t AND earnings_date < :d AND earnings_date >= :d - 35) z"""),
+        {"t": t, "today": today, "d": d}).scalar()
+    return prior >= 2
+
+
+def phantom_dates(s, today: date | None = None) -> list[tuple[str, date]]:
+    """Report dates since PHANTOM_SINCE that were never reports.
+
+    Past: among a company's dates within PHANTOM_DAYS of each other, the one Yahoo has an
+    actual EPS for is the report and the others are not; with no actual anywhere (foreign
+    and half-yearly filers), the first is kept and the rest are re-listings.
+    Upcoming: _rolled, judged on the past dates that remain.
+    """
+    today = today or date.today()
+    rows = s.execute(text(f"""SELECT e.ticker, e.earnings_date AS d, {_REAL} AS real FROM earnings_events e
+                              WHERE e.earnings_date >= :since ORDER BY e.ticker, e.earnings_date"""),
+                     {"since": PHANTOM_SINCE}).all()
+    by: dict[str, list] = {}
+    for r in rows:
+        by.setdefault(r.ticker, []).append((r.d, bool(r.real)))
+    out: list[tuple[str, date]] = []
+    for t, evs in by.items():
+        past = [(d, real) for d, real in evs if d < today]
+        drop = set()
+        for d, real in past:
+            if real:
+                continue
+            near = [(x, rx) for x, rx in past if x != d and abs((x - d).days) <= PHANTOM_DAYS]
+            if any(rx for _, rx in near) or any(x < d for x, _ in near):
+                drop.add(d)
+        out += [(t, d) for d in sorted(drop)]
+        kept_past = [(d, real) for d, real in past if d not in drop]
+        for d, _ in evs:
+            if d < today:
+                continue
+            window = [(x, rx) for x, rx in kept_past if 0 < (d - x).days <= PHANTOM_DAYS]
+            if any(rx for _, rx in window):
+                out.append((t, d))
+            elif s.execute(text("""SELECT count(*) FROM (
+                    SELECT earnings_date FROM earnings_events WHERE ticker=:t AND earnings_date < :today AND earnings_date >= :d - 35
+                    UNION SELECT earnings_date FROM calendar_rolls WHERE ticker=:t AND earnings_date < :d AND earnings_date >= :d - 35) z"""),
+                    {"t": t, "today": today, "d": d}).scalar() >= 2:
+                out.append((t, d))
+    return out
+
+
+def drop_phantoms(apply: bool = False) -> dict:
+    """Remove the report dates phantom_dates finds (Nasdaq's week-by-week re-listing).
+
+    Upcoming ones go with their features and predictions. Past ones also lose their
+    outcomes (they are not earnings reactions, so they must not train or grade anything);
+    their frozen calls move to call_log_voided and their Arena calls to arena_voided, each
+    with the reason, so nothing disappears from the record without a trace. Each dropped
+    date is remembered in calendar_rolls so the calendar sync can recognise the next roll.
+    """
+    from backend.app.services.arena_service import _GRADE_COLS, _VOID_COLS
+
+    reason = "not a report: the calendar re-listed a quarter that had reported or was still pending"
+    with SessionLocal() as s:
+        s.execute(text(ROLLS_DDL))
+        s.execute(text("CREATE TABLE IF NOT EXISTS call_log_voided (LIKE call_log)"))
+        s.execute(text("ALTER TABLE call_log_voided ADD COLUMN IF NOT EXISTS reason TEXT"))
+        s.execute(text("ALTER TABLE call_log_voided ADD COLUMN IF NOT EXISTS voided_at TIMESTAMPTZ DEFAULT NOW()"))
+        found = phantom_dates(s)
+        s.execute(text("CREATE TEMP TABLE ph (ticker TEXT, earnings_date DATE) ON COMMIT DROP"))
+        if found:
+            s.execute(text("INSERT INTO ph VALUES (:t, :d)"), [{"t": t, "d": d} for t, d in found])
+        n = {"events": len(found), "upcoming": sum(d >= date.today() for _, d in found)}
+        s.execute(text("INSERT INTO calendar_rolls (ticker, earnings_date) SELECT ticker, earnings_date FROM ph ON CONFLICT DO NOTHING"))
+        n["calls"] = s.execute(text(
+            "INSERT INTO call_log_voided SELECT c.*, :r, NOW() FROM call_log c JOIN ph USING (ticker, earnings_date)"),
+            {"r": reason}).rowcount
+        n["arena"] = s.execute(text(f"""INSERT INTO arena_voided ({_VOID_COLS}, {_GRADE_COLS}, reason)
+            SELECT {_VOID_COLS}, {_GRADE_COLS}, :r FROM arena_forecasts f
+            WHERE (f.ticker, f.earnings_date) IN (SELECT ticker, earnings_date FROM ph) ON CONFLICT (id) DO NOTHING"""),
+            {"r": reason}).rowcount
+        s.execute(text("DELETE FROM arena_forecasts WHERE (ticker, earnings_date) IN (SELECT ticker, earnings_date FROM ph)"))
+        for table in ("call_log", "outcomes", "predictions", "price_features", "financial_metrics", "earnings_events"):
+            n[table] = s.execute(text(
+                f"DELETE FROM {table} WHERE (ticker, earnings_date) IN (SELECT ticker, earnings_date FROM ph)")).rowcount
+        if apply:
+            s.commit()
+        else:
+            s.rollback()
+    n["sample"] = [f"{t} {d}" for t, d in found[:40]]
+    n["applied"] = apply
+    return n
 
 
 def status() -> dict:
