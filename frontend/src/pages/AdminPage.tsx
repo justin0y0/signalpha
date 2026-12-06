@@ -12,7 +12,7 @@ type Data = {
 
 type Traffic = {
   days: number
-  totals: { visitors: number; views: number; users: number; verified: number; waitlist: number }
+  totals: { visitors: number; views: number; users: number; verified: number; waitlist: number; raw_visitors: number }
   daily: { day: string; visitors: number; views: number }[]
   signups: { day: string; n: number }[]
   pages: { path: string; views: number; visitors: number }[]
@@ -26,10 +26,11 @@ type Traffic = {
 function TrafficPanel({ token }: { token: string }) {
   const [d, setD] = useState<Traffic | null>(null)
   const [days, setDays] = useState(30)
+  const [all, setAll] = useState(false)
   useEffect(() => {
-    fetch(`/api/v1/admin/traffic?days=${days}`, { headers: { 'X-Admin-Token': token } })
+    fetch(`/api/v1/admin/traffic?days=${days}${all ? '&all=1' : ''}`, { headers: { 'X-Admin-Token': token } })
       .then((r) => (r.ok ? r.json() : null)).then(setD).catch(() => setD(null))
-  }, [token, days])
+  }, [token, days, all])
   const preview = async () => {
     const r = await fetch('/api/v1/auth/admin/newsletter', { headers: { 'X-Admin-Token': token } })
     if (!r.ok) return
@@ -50,11 +51,12 @@ function TrafficPanel({ token }: { token: string }) {
         <h2 className="adm-h2">Traffic · last {d.days} days</h2>
         <div className="adm-head-actions">
           {[7, 30, 90].map((n) => <button key={n} className={'adm-ghost' + (days === n ? ' is-on' : '')} onClick={() => setDays(n)}>{n}d</button>)}
+          <button className={'adm-ghost' + (all ? ' is-on' : '')} onClick={() => setAll(!all)} title="Include hits from browsers that never moved a mouse, tapped or typed (mostly cloud bots)">{all ? 'All hits' : 'People only'}</button>
           <button className="adm-ghost" onClick={preview}>Preview Sunday email</button>
         </div>
       </div>
       <div className="adm-stats">
-        <div className="adm-stat"><div className="adm-stat-n">{d.totals.visitors}</div><div className="adm-stat-l">visitors</div></div>
+        <div className="adm-stat"><div className="adm-stat-n">{d.totals.visitors}</div><div className="adm-stat-l">{all ? 'visitors (all hits)' : `people · ${d.totals.raw_visitors} raw hits`}</div></div>
         <div className="adm-stat"><div className="adm-stat-n">{d.totals.views}</div><div className="adm-stat-l">page views</div></div>
         <div className="adm-stat"><div className="adm-stat-n">{d.totals.users}</div><div className="adm-stat-l">accounts ({d.totals.verified} verified)</div></div>
         <div className="adm-stat"><div className="adm-stat-n">{d.totals.waitlist}</div><div className="adm-stat-l">said what they'd pay for</div></div>

@@ -81,18 +81,32 @@ export function Layout() {
   }, [location.pathname, t])
   // Anonymous visit count (api/routes/traffic.py): a random id kept in this browser, the
   // page, the referring site and any utm_source. No cookies, nothing personal.
+  // A visit only counts once the browser has seen a person: a mouse move, a tap, a key or a
+  // wheel. Headless renderers from cloud networks load pages and leave without any of
+  // these; until 2026-12 they were ~95% of the "visitors". The owner's own browser (the
+  // one with the admin token) is not counted.
   useEffect(() => {
     try {
-      let vid = localStorage.getItem('sa_vid')
-      if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('sa_vid', vid) }
+      if (navigator.webdriver || localStorage.getItem('sa_admin')) return
       const q = new URLSearchParams(location.search)
       const utm = q.get('utm_source') || q.get('ref') || sessionStorage.getItem('sa_utm') || undefined
       if (utm) sessionStorage.setItem('sa_utm', utm)
-      const first = !sessionStorage.getItem('sa_seen')
-      sessionStorage.setItem('sa_seen', '1')
-      const body = JSON.stringify({ path: location.pathname, vid, utm, w: window.innerWidth, lang: localStorage.getItem('sa_locale') || navigator.language,
-                                    ref: first ? document.referrer || undefined : undefined })
-      navigator.sendBeacon?.('/api/v1/t', new Blob([body], { type: 'application/json' }))
+      const send = () => {
+        let vid = localStorage.getItem('sa_vid')
+        if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('sa_vid', vid) }
+        const first = !sessionStorage.getItem('sa_seen')
+        sessionStorage.setItem('sa_seen', '1')
+        const body = JSON.stringify({ path: location.pathname, vid, utm, w: window.innerWidth, h: true,
+                                      lang: localStorage.getItem('sa_locale') || navigator.language,
+                                      ref: first ? document.referrer || undefined : undefined })
+        navigator.sendBeacon?.('/api/v1/t', new Blob([body], { type: 'application/json' }))
+      }
+      if (sessionStorage.getItem('sa_h')) { send(); return }
+      const evs = ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'wheel'] as const
+      const go = () => { off(); sessionStorage.setItem('sa_h', '1'); send() }
+      const off = () => evs.forEach((e) => window.removeEventListener(e, go))
+      evs.forEach((e) => window.addEventListener(e, go, { passive: true }))
+      return off
     } catch { /* storage blocked: skip */ }
   }, [location.pathname, location.search])
   const [community, setCommunity] = useState<{ community_url: string | null; telegram_channel: string | null } | null>(null)

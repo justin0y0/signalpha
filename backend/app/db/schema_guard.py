@@ -133,6 +133,8 @@ DDL_STATEMENTS: list[str] = [
     )
     """,
     "CREATE INDEX IF NOT EXISTS idx_page_views_at ON page_views (at)",
+    # set when the page saw a person (mouse, tap, key); rows before 2026-12-06 are NULL
+    "ALTER TABLE page_views ADD COLUMN IF NOT EXISTS human BOOLEAN",
     # the Sunday "earnings week ahead" email (services/newsletter.py)
     "ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS newsletter BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE platform_users ADD COLUMN IF NOT EXISTS unsub_token TEXT",
