@@ -178,8 +178,11 @@ def evening_alerts(db: Session) -> dict[str, Any]:
                         else f"{datetime.fromisoformat(n['date']):%a}, {WHEN.get(n['session'] or '', 'time not announced')}")
                 risk = f"breakout risk {n['prob_move'] * 100:.0f}%" + (" — flagged" if n["tier"] == "breakout" else "") if n["prob_move"] else ""
                 usual = f"usual ±{r['band'] * 100:.1f}%" if r.get("band") else ""
-                implied = f"options ±{n['implied'] * 100:.1f}%" if n.get("implied") else ""
-                bits = " · ".join(x for x in (risk, usual, implied) if x)
+                implied = f"options price ±{n['implied'] * 100:.1f}% for the report" if n.get("implied") else ""
+                tm = n.get("timing") or {}
+                timing = (f"scheduled {abs(tm['days_vs_last_year'])} days {'later' if tm['bucket'] == 'late' else 'earlier'} than last year"
+                          if tm.get("bucket") in ("late", "early") and tm.get("days_vs_last_year") is not None else "")
+                bits = " · ".join(x for x in (risk, usual, implied, timing) if x)
                 lines_md.append(f"`{r['ticker']}` {when}" + (f" · {bits}" if bits else ""))
                 lines_html.append(f"<div><a href='{SITE}/predict/{r['ticker']}?utm_source=alert' style='color:#e7b75c'><b>{r['ticker']}</b></a> {when}"
                                   + (f" · {bits}" if bits else "") + "</div>")

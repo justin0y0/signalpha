@@ -1,4 +1,70 @@
-# SignAlpha 方向与护城河（2026-10-06 定稿，2026-10-10 修订，2026-10-21 转向 Autopilot）
+# SignAlpha 方向与护城河（2026-10-06 定稿，2026-10-10 修订，2026-10-21 转向 Autopilot，2026-12-07 商业价值审计）
+
+## 000. 2026-12-07：商业价值审计——什么是 AI 一个周末抄不走的
+
+**结论先说**：截至 12-07，这个网站的商业价值很低。0 个真实用户。交易上没有证明得了的 alpha（279 笔实盘、对 RSP 不显著）。唯一被证明的预测能力（大波动）已经在期权价格里。我们以为的护城河——point-in-time 期权数据——审计后发现基本不存在。能变成真正商业价值的路只有一条：**把"财报前期权到底收了你多少钱"这件事，每天、正确、不间断地记下来**。时间是唯一抄不走的东西，所以从今天开始算。
+
+**AI 一个周末就能复制的（不是护城河）**：XGBoost 模型、LLM Arena、日历 UI、每只股票的历史财报波动、隐含 vs 历史对比页。后者已经有免费的：Quantwheel、Options AI、SpotGamma、Barchart。
+
+**有人真金白银付钱买的（市场证据）**：
+- Market Chameleon Premium $99/月：隐含 vs 实际财报波动、历史跨式表现。
+- ORATS $99–299/月：impliedMove + 12 次历史财报波动。
+- Earnings Whispers 约 $50/月（第三方报价，未核实）；Unusual Whales $48–50/月。
+- Wall Street Horizon：只卖财报日期及改期数据给机构，2022 年被 TMX 收购。
+
+人们付钱买的是**干净、point-in-time 的事件数据和它的历史**，不是预测。
+
+**审计：我们自己的数据资产（12-07 之前）**
+- 期权快照只从 2026-10 开始，2,789 份。约 80% 用的是财报后 1–8 周才到期的合约，把普通日子的波动算进了"隐含波动"。每天 16:30 覆盖写入：盘前发布的财报当天会被盘后、IV 已经塌掉的价格覆盖，中位数只剩封存值的 0.68 倍。没有任何历史留存。
+- 日历改期：之前直接删除旧日期，而这正是 WSH 卖钱的那部分数据。
+- Arena 822 份封存预测是真的，但"期权市场"预测者此前口径偏大，所以"期权输给 base rate"不能对外说。
+
+**研究（全部用真实数据；只检验学术上已有文献的假设，不挖数据）**
+
+| 假设 | 来源 | 我们的结果 | 能不能用 |
+|---|---|---|---|
+| 财报前买跨式 | 散户亏 5–14%（de Silva-So-Smith, RoF 2025） | 5,657 次真实 OPRA 成交：持有到反应日收盘平均 −2.4%，37% 赚钱；次日开盘卖平均 −5.3%，33% 赚钱。2024、2025、2026 每年都亏（未扣价差） | **能——作为"别多付钱"的保护性信息** |
+| 历史波动/隐含比值高时买跨式更赚 | FIU 周期权论文 | 五个分位全部亏，最便宜的一档也是 −5% | 不能 |
+| 财报前三天买跨式、财报前卖出 | Gao-Xing-Zhang, JFQA 2018 | 3,054 次：扣成本前 +1.4%（t=4.1），中盘 +4.1%，大盘 +0.6%；扣 3% 往返成本后 −1.6%，中盘 +1.1%，扣 6% 后为负 | 散户拿不到；需要用真实买卖价差的前向记录来验证中盘这一档 |
+| 财报日期比去年同季晚 → 坏消息 | Johnson-So, JFQA 2018；S&P 2019 | 13.4 万份（2008–2026）：晚 8–14 天反应 −0.46%（n=4,976，按日聚类 t≈−2.2），早 8–14 天 +0.48%（n=2,385，t≈+2.2），晚 ≥15 天无效应；2023–26 仍成立 | **能——小但真实，是财报前的方向倾向** |
+
+**定位改为**：财报期权的价格标签 + 机构才有的日期信号。每份财报前告诉你：
+- 期权只为财报这一天收了多少（去掉普通日子）；
+- 这只股票历史上实际动多少；
+- 过去在这只股票上买跨式的真实战绩；
+- 日期是否比往年晚或早。
+
+所有快照逐日追加、不可回补。
+
+**12-07 已上线**
+- `option_ledger`（工作日 15:20/35/50）：未来 10 天每份财报每天一行快照，包含 bid/ask、近价链切片、只含财报的隐含波动和质量等级；反应日对同一合约再报价；Yahoo 被限流时自动用 Alpaca indicative（标注来源，不参与价差盈亏）。
+- 16:30 任务不再写期权字段，也不再处理已发布的财报。Arena 期权预测者从 12-07 起改用新口径，卡片上写明了这次改动。
+- 日期信号：`timing_tell`，出现在个股页的 Straddle Check、我的自选和晚间提醒里；`calendar_revisions` 记录每一次改期。
+- Straddle Check 新增"如果过去财报前买了跨式"：按个股逐次列出（例如 COST 11 次 0 次赚钱）。
+
+**变现，按可行性排序**
+1. 免费 + 透明的券商联盟。第三方称 IBKR 每个入金账户最多付 $200，未核实；必须披露利益关系。
+2. Pro $19–29/月：自选股财报前提醒 + 跨式历史 + 日期信号 + 改期提醒。至少攒满一个财报季的前向记录再收费。
+3. B2B 数据：**现在不可行**。Yahoo 和 Alpaca indicative 都不允许转售，要做必须换成有授权的数据源。
+
+**检验日期：2027-03-31**（覆盖 1–2 月财报季）
+- option_snaps 覆盖 ≥90% 交易日；反应日再报价 ≥80%；Yahoo 真实价差行 ≥60%。
+- 用前向台账的真实买卖价差复核中盘的财报前跨式（+4.1%）：扣掉真实价差后为负 → 永久放弃。
+- 日期信号前向样本：方向和回测一致即保留；反向即撤下。
+- 跨式页带来的注册：r/options 帖子 + utm，≥30 个真实注册才继续投入 Pro。
+
+来源：
+- [Gao, Xing & Zhang, JFQA 2018](https://www.cambridge.org/core/journals/journal-of-financial-and-quantitative-analysis/article/anticipating-uncertainty-straddles-around-earnings-announcements/7B34877AD5E06304BA3C55FBA3219FDD)
+- [de Silva, So & Smith（Stanford GSB）](https://www.gsb.stanford.edu/faculty-research/publications/losing-optional-retail-option-trading-expected-announcement)
+- [Johnson & So（WSH 摘要）](https://wallstreethorizon.com/news/So)
+- [S&P Global 2019](https://www.spglobal.com/market-intelligence/en/news-insights/research/the-dating-game-decrypting-the-signals-in-earnings-report-dates)
+- [TMX 收购 WSH](https://www.torys.com/en/work/2022/11/ad38bb34-332a-4281-bbfe-759379d059fe)
+- [Market Chameleon Premium](https://marketchameleon.com/Premium)
+- [ORATS Data API](https://orats.com/data-api)
+- [Unusual Whales 定价](https://unusualwhales.com/pricing)
+- [Quantwheel 免费扫描器](https://quantwheel.com/tools/mispriced-earnings)
+- [FIU 周期权论文](https://discovery.fiu.edu/display/pub275158)
+
 
 ## 00. 2026-10-21 修订：从「裁判」到「替你执行、但只执行经得起检验的」
 

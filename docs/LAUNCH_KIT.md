@@ -9,8 +9,29 @@ What we can honestly say:
   Qwen3 are indistinguishable from the base rate.
 - Breakout flags: on 300 real reports, flagged names moved beyond their usual move 75.7% of the
   time vs 54.2% for the rest.
-- Not to claim: "beats the options market" (our implied-move measure runs high; out of sample
-  the model adds only +0.011 AUC over options, CI includes 0), or any trading return.
+- Not to claim: "beats the options market" (until 2026-12-07 the Arena's options forecaster
+  priced whole straddles to expiries often weeks out; out of sample the model adds only
+  +0.011 AUC over options, CI includes 0), or any trading return.
+
+## 0. The strongest hook (added 2026-12-07): what buying earnings options actually returned
+
+Real, checkable, and useful to the people most likely to sign up (retail option traders):
+- 5,657 earnings straddles on 1,039 large and mid caps since Feb 2024, priced from real
+  option trades (OPRA, via Alpaca), before the bid-ask spread: bought at the close before the
+  report, held to the reaction-day close, -2.4% of premium on average and 37% made money;
+  sold at the next open instead, -5.3% and 33%. Every year lost (2024, 2025, 2026).
+- Per stock, on every deep-dive page: e.g. COST 0 of 11 made money, -42% on average at the open.
+- Matches the academic finding (de Silva, So & Smith, Review of Finance 2025): retail option
+  buyers lose 5-14% around earnings.
+- New on the same card: whether the report is scheduled later than the same quarter last
+  year. Replicated on 134k reports since 2008: 8-14 days late, ~0.46 pts worse than that
+  day's other reporters (n 4,976); 8-14 days early, ~0.48 pts better (n 2,385). Small: a tilt.
+
+r/options title: `I priced 5,657 earnings straddles from real option trades. Buyers made money 37% of the time.`
+Body: the table by year, the COST example, the method (close before -> reaction close,
+nearest strike, first expiry spanning the report), what it does NOT show (spreads make
+it worse; selling straddles has fat tails — this is not a recommendation to sell them).
+Link: `/predict/COST?utm_source=reddit_options` (the card with the per-report table).
 
 ## 1. Hacker News — Show HN (Justin posts, Tue–Thu 8–10am ET)
 
