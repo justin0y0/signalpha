@@ -122,6 +122,8 @@ def collect_earnings_calendar() -> None:
         for ticker, d in stale:
             if d in fresh[ticker] or not any(abs((d - nd).days) <= 10 for nd in fresh[ticker]):
                 continue
+            from backend.app.services.timing_tell import log_revision
+            log_revision(session, ticker, d, min(fresh[ticker], key=lambda nd: abs((d - nd).days)), "fmp")
             for model in (Prediction, PriceFeature, FinancialMetric, EarningsEvent):
                 session.query(model).filter(model.ticker == ticker, model.earnings_date == d).delete()
             removed += 1
@@ -141,6 +143,18 @@ def collect_macro_data() -> None:
     logger.info("Finished macro data collection")
 
 
+_OPTION_FIELDS = {"expected_move_pct", "iv_rank", "put_call_skew"}
+_OPTION_PAYLOAD = ("options_expiry", "stock_price", "straddle_price", "raw_move", "event_move", "move_quality",
+                   "diffusive_src", "options_snapped")
+
+
+def _option_keys(session: Session, ticker: str, earnings_date: date) -> dict:
+    """The option fields option_ledger wrote into this row's payload, so a rewrite keeps them."""
+    row = session.execute(select(PriceFeature.feature_payload).where(
+        PriceFeature.ticker == ticker, PriceFeature.earnings_date == earnings_date)).scalar()
+    return {k: row[k] for k in _OPTION_PAYLOAD if isinstance(row, dict) and k in row}
+
+
 def collect_options_data() -> None:
     logger.info("Starting company feature collection job")
     with _session() as session:
@@ -149,11 +163,17 @@ def collect_options_data() -> None:
             .where(EarningsEvent.earnings_date >= date.today(), EarningsEvent.earnings_date <= date.today() + timedelta(days=21))
             .order_by(EarningsEvent.earnings_date.asc())
         ).scalars()
-        event_list = list(events)
+        # A report that came out this morning (or at an unknown time today) is done: rewriting
+        # its row now stored the post-report, crushed option price as its "implied move".
+        today = date.today()
+        event_list = [e for e in events if not (e.earnings_date == today and (e.report_time or "").upper() != "AMC")]
         written = 0
         for event in event_list:
             try:
-                snapshot = collector.collect_event_snapshot(event.ticker, event.earnings_date, event.sector, event.report_time)
+                # Option fields belong to data_pipeline.option_ledger (15:30, live quotes,
+                # earnings-only move). This 16:30 job no longer touches them.
+                snapshot = collector.collect_event_snapshot(event.ticker, event.earnings_date, event.sector,
+                                                            event.report_time, options=False)
                 raw = snapshot["raw"]
                 engineered = snapshot["engineered"]
                 _upsert(
@@ -194,11 +214,8 @@ def collect_options_data() -> None:
                         "ret_10d_pre": raw.get("ret_10d_pre"),
                         "ret_20d_pre": raw.get("ret_20d_pre"),
                         "ret_60d_pre": raw.get("ret_60d_pre"),
-                        "atm_iv": raw.get("atm_iv"),
-                        "iv_rank": engineered.get("iv_rank"),
                         "iv_percentile": engineered.get("vix_percentile"),
                         "iv_crush_hist": raw.get("iv_crush_hist"),
-                        "expected_move_pct": engineered.get("expected_move_pct"),
                         "volume_anomaly": engineered.get("volume_anomaly"),
                         "rsi_14": raw.get("rsi_14"),
                         "macd": raw.get("macd"),
@@ -206,7 +223,8 @@ def collect_options_data() -> None:
                         "bollinger_position": raw.get("bollinger_position"),
                         "dist_52w_high": engineered.get("dist_52w_high"),
                         "dist_52w_low": engineered.get("dist_52w_low"),
-                        "feature_payload": {**raw, **engineered},
+                        "feature_payload": {**_option_keys(session, event.ticker, event.earnings_date), **raw,
+                                            **{k: v for k, v in engineered.items() if k not in _OPTION_FIELDS}},
                     },
                 )
                 # Commit per event, inside the try. A commit after the loop means one bad row

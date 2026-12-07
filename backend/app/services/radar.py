@@ -35,6 +35,7 @@ def _f(x) -> float | None:
 def rows(db: Session, tickers: list[str]) -> list[dict[str, Any]]:
     from backend.app.services.flat_band import load_flat_bands
     from backend.app.services.headline_service import _breakout_metrics, move_tier
+    from backend.app.services.timing_tell import tell
 
     tickers = sorted({t.upper().strip() for t in tickers if TICKER.fullmatch(t.upper().strip())})[:100]
     if not tickers:
@@ -79,6 +80,14 @@ def rows(db: Session, tickers: list[str]) -> list[dict[str, Any]]:
             row["next"] = {"date": str(n["earnings_date"]), "days": (n["earnings_date"] - today).days,
                            "session": n["report_time"], "prob_move": p, "tier": move_tier(p, metrics),
                            "implied": _f(n["implied"]), "expected": bool(n.get("expected"))}
+            if not n.get("expected"):
+                try:
+                    tl = tell(db, t, n["earnings_date"])
+                except Exception:  # noqa: BLE001
+                    db.rollback()
+                    tl = None
+                if tl and (tl["bucket"] in ("early", "late") or tl["revised_from"]):
+                    row["next"]["timing"] = tl
         if l:
             mv, b = _f(l["move"]), _f(l["band"]) or band
             row["last"] = {"date": str(l["earnings_date"]), "reaction_date": str(l["reaction_date"]) if l["reaction_date"] else None,

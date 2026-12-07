@@ -14,7 +14,8 @@ import './RadarPage.css'
  */
 type Row = {
   ticker: string; name: string | null; band: number | null
-  next?: { date: string; days: number; session: string | null; prob_move: number | null; tier: string | null; implied: number | null; expected?: boolean }
+  next?: { date: string; days: number; session: string | null; prob_move: number | null; tier: string | null; implied: number | null; expected?: boolean
+    timing?: { days_vs_last_year: number | null; bucket: string | null; revised_from: string | null } }
   last?: { date: string; move: number | null; x_band: number | null; moved: boolean | null; flagged: boolean }
 }
 type Me = { email: string; verified?: boolean; tg_connected?: boolean; tg_link?: string; newsletter?: boolean }
@@ -116,6 +117,11 @@ export function RadarPage() {
                           {r.next.session ? t(`when.${r.next.session.toLowerCase()}` as 'when.bmo') : t('radar.timeTba')}
                           {' · '}{r.next.days === 0 ? t('cal.today') : r.next.days === 1 ? t('cal.tomorrow') : t('cal.inDays', { n: r.next.days })}
                           {r.next.expected && <> · {t('radar.expected')}</>}
+                          {r.next.timing && (r.next.timing.bucket === 'late' || r.next.timing.bucket === 'early') && r.next.timing.days_vs_last_year != null && (
+                            <> · <span className={r.next.timing.bucket === 'late' ? 'is-down' : 'is-up'} title={t('radar.timing.tip')}>
+                              {t(r.next.timing.bucket === 'late' ? 'radar.late' : 'radar.early', { d: Math.abs(r.next.timing.days_vs_last_year) })}</span></>
+                          )}
+                          {r.next.timing?.revised_from && <> · <span title={r.next.timing.revised_from}>{t('radar.moved')}</span></>}
                         </span>
                       </>
                     ) : <span className="radar__sub">{t('radar.noDate')}</span>}

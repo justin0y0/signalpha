@@ -3387,6 +3387,12 @@ h1 em, h2 em, h3 em, .serif em { font-style: italic; font-weight: 420; color: va
 .straddle__read { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
 .straddle__model { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--accent-amber); }
 .straddle__fine { margin: 0.5rem 0 0; font-size: 0.7rem; color: var(--text-tertiary); }
+.straddle__timing { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--text-secondary); }
+.straddle__timing b { color: var(--text-primary); font-weight: 600; }
+.straddle__book { margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+.straddle__book h4 { margin: 0 0 0.35rem; font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
+.straddle__book p { margin: 0 0 0.5rem; font-size: 0.8rem; color: var(--text-secondary); }
+.straddle__book .data-table { font-size: 0.78rem; }
 @media (max-width: 720px) { .straddle__cells { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .sim-strategy-line { position: relative; z-index: 1; margin: 0 0 0.9rem; font-size: 0.8rem; color: var(--text-secondary); max-width: 90ch; }

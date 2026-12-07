@@ -66,9 +66,12 @@ FORECASTERS: dict[str, dict[str, Any]] = {
                  "about two times in three.",
     },
     "options_market": {
-        "name": "Options market", "kind": "market", "provider": "ATM straddle, normal approximation",
-        "blurb": "What the straddle is pricing, turned into a probability. The benchmark every "
-                 "options trader is actually up against.",
+        "name": "Options market", "kind": "market", "provider": "ATM straddle, earnings-only part, normal approximation",
+        "blurb": "What the straddle is pricing for the report itself, turned into a probability. The "
+                 "benchmark every options trader is actually up against. Calls sealed before 2026-12-07 "
+                 "priced the whole straddle to its expiry, often weeks of ordinary days on top of the "
+                 "report, which overstated the chance of a big move; from 2026-12-07 the ordinary days are "
+                 "taken out (see option_ledger).",
     },
     "base_rate": {
         "name": "Base rate", "kind": "benchmark", "provider": "Historical frequency",
@@ -194,9 +197,9 @@ def options_probability(implied: float | None, band: float) -> float | None:
 
     For a normal move with standard deviation s, E|move| = s * sqrt(2/pi), and an ATM
     straddle is worth roughly that expectation. So s = implied / sqrt(2/pi). The straddle
-    also carries a few ordinary days of vol, which makes this slightly generous to the
-    move — the market forecaster is, if anything, biased toward "it breaks out".
-    """
+    From 2026-12-07 `implied` is the earnings-only part (data_pipeline/option_ledger.py);
+    before that it was the whole straddle to an expiry often weeks out, which biased this
+    forecaster toward "it breaks out"."""
     if implied is None or not implied > 0 or not band > 0:
         return None
     s = implied / math.sqrt(2.0 / math.pi)

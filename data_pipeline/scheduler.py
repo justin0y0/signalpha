@@ -48,6 +48,20 @@ scheduler = BackgroundScheduler(timezone=settings.scheduler_timezone)
 TZ = settings.scheduler_timezone
 
 scheduler.add_job(collect_options_data, CronTrigger(hour=16, minute=30, timezone=TZ), id="collect_options_data", max_instances=1, coalesce=True)
+
+
+def option_ledger_job() -> None:
+    """15:20/15:35/15:50 ET, quotes live: append-only option snapshots for the next 10 days of reports,
+    the reaction-day re-quote, and the earnings-only implied move the site shows."""
+    try:
+        from data_pipeline.option_ledger import run as _run
+        logger.info("Option ledger: %s", _run())
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Option ledger failed: %s", exc)
+
+
+scheduler.add_job(option_ledger_job, CronTrigger(day_of_week="mon-fri", hour=15, minute="20,35,50", timezone=TZ),
+                  id="option_ledger", max_instances=1, coalesce=True, misfire_grace_time=600)
 scheduler.add_job(
     collect_earnings_calendar,
     CronTrigger(day_of_week="mon", hour=7, minute=0, timezone=TZ),

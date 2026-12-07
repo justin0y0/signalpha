@@ -20,7 +20,16 @@ type Payload = {
   ticker: string
   band: number | null
   history: { date: string; move: number }[]
-  next: { earnings_date: string; implied_move_pct: number | null; prob_move: number | null; move_tier: string | null } | null
+  next: { earnings_date: string; implied_move_pct: number | null; prob_move: number | null; move_tier: string | null; timing?: Timing | null } | null
+  straddles?: Book
+}
+type Book = {
+  rows: { date: string; implied: number | null; moved: number | null; ret_close: number; ret_open: number | null }[]
+  all: { n: number; mean: number; won: number; mean_open: number | null; won_open: number | null; since: string | null; stocks: number } | null
+}
+type Timing = {
+  days_vs_last_year: number | null; last_year: string | null; bucket: string | null
+  history: { n: number; excess: number; fell: number } | null; revised_from: string | null; revised_seen: string | null
 }
 
 const W = 640
@@ -147,6 +156,56 @@ export function StraddleCheck({ ticker }: { ticker: string }) {
           {t('straddle.model', { p: Math.round(data.next.prob_move * 100), tier: t(`move.${data.next.move_tier ?? 'normal'}` as 'move.normal') })}
         </p>
       )}
+      {(() => {
+        const tm = data.next?.timing
+        if (!tm) return null
+        const lines: string[] = []
+        if (tm.history && tm.days_vs_last_year != null && (tm.bucket === 'late' || tm.bucket === 'early')) {
+          lines.push(t(tm.bucket === 'late' ? 'timing.late' : 'timing.early', {
+            d: Math.abs(tm.days_vs_last_year), prev: tm.last_year ?? '', n: tm.history.n.toLocaleString(),
+            ex: `${Math.abs(tm.history.excess * 100).toFixed(2)} pts`, fell: `${Math.round(tm.history.fell * 100)}%`,
+          }))
+        }
+        if (tm.revised_from) lines.push(t('timing.revised', { from: tm.revised_from, seen: tm.revised_seen ?? '' }))
+        return lines.length ? <p className="straddle__timing"><b>{t('timing.label')}</b> · {lines.join(' ')}</p> : null
+      })()}
+      {(() => {
+        const bk = data.straddles
+        if (!bk || (!bk.rows.length && !bk.all)) return null
+        const rows = bk.rows.slice(-8).reverse()
+        const won = bk.rows.filter((r) => r.ret_close > 0).length
+        const avg = bk.rows.length ? bk.rows.reduce((a, r) => a + r.ret_close, 0) / bk.rows.length : null
+        const sg = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(0)}%`
+        return (
+          <div className="straddle__book">
+            <h4>{t('straddle.book.h')}</h4>
+            {bk.rows.length > 0 && avg != null && (
+              <>
+                <p>{t('straddle.book.p', { k: won, n: bk.rows.length, avg: sg(avg) })}</p>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead><tr><th>{t('straddle.book.col.date')}</th><th className="r">{t('straddle.book.col.priced')}</th><th className="r">{t('straddle.book.col.moved')}</th><th className="r">{t('straddle.book.col.pl')}</th></tr></thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.date} style={{ cursor: 'default' }}>
+                          <td className="mono">{r.date}</td>
+                          <td className="r mono">{r.implied != null ? `±${(r.implied * 100).toFixed(1)}%` : '—'}</td>
+                          <td className="r mono">{r.moved != null ? `±${(r.moved * 100).toFixed(1)}%` : '—'}</td>
+                          <td className={`r mono ${r.ret_close >= 0 ? 'is-up' : 'is-down'}`}>{sg(r.ret_close)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+            {bk.all && <p className="straddle__fine">{t('straddle.book.all', {
+              n: bk.all.n.toLocaleString(), since: bk.all.since ?? '2024', avg: sg(bk.all.mean), won: `${Math.round(bk.all.won * 100)}%`,
+              avgOpen: bk.all.mean_open != null ? sg(bk.all.mean_open) : '—', wonOpen: bk.all.won_open != null ? `${Math.round(bk.all.won_open * 100)}%` : '—',
+            })}</p>}
+          </div>
+        )
+      })()}
       <p className="straddle__fine">{t('straddle.fine')}</p>
     </motion.div>
   )

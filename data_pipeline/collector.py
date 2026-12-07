@@ -337,7 +337,7 @@ class DataCollector:
         return {"last_8q_reactions": reactions, "beats": beats, "total_quarters": total}
 
     def collect_event_snapshot(self, ticker: str, earnings_date: date, sector: str | None = None,
-                               report_time: str | None = None) -> dict[str, Any]:
+                               report_time: str | None = None, options: bool = True) -> dict[str, Any]:
         earnings_dt = datetime.combine(earnings_date, datetime.min.time())
         try:
             history = self.yf.history(ticker, start=(earnings_dt - timedelta(days=420)).date().isoformat(), end=earnings_date.isoformat())
@@ -357,7 +357,7 @@ class DataCollector:
             # after-close, because an expiry on the report day would miss that move.
             same_day = (report_time or "").upper() in ("BMO", "DMH")
             reacts = earnings_date if same_day else earnings_date + timedelta(days=1)
-            options_snapshot = self.yf.options_snapshot(ticker, on_or_after=reacts)
+            options_snapshot = self.yf.options_snapshot(ticker, on_or_after=reacts) if options else {}
         except Exception:
             options_snapshot = {}
         try:

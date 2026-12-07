@@ -363,8 +363,11 @@ def sync_calendar(days: int = 45) -> dict:
 
     New events get no features here; run_predictions rebuilds features for every upcoming
     event that has a price_features row, so a stub row is written for each new one.
-    A date that moved is handled like the FMP job does: the stale future event goes.
+    A date that moved is handled like the FMP job does: the stale future event goes, and
+    the move is logged in calendar_revisions.
     """
+    from backend.app.services.timing_tell import log_revision
+
     ensure_table()
     with SessionLocal() as s:
         names = {r["ticker"]: dict(r) for r in s.execute(text(
@@ -406,6 +409,7 @@ def sync_calendar(days: int = 45) -> dict:
                                         AND abs(earnings_date - :d) <= 20"""),
                               {"t": t, "today": today, "d": d}).scalars().all()
             for old in stale:
+                log_revision(s, t, old, d, "nasdaq")  # the record Johnson & So trade on; see timing_tell
                 for table in ("predictions", "price_features", "financial_metrics"):
                     s.execute(text(f"DELETE FROM {table} WHERE ticker=:t AND earnings_date=:d"), {"t": t, "d": old})
                 s.execute(text("DELETE FROM earnings_events WHERE ticker=:t AND earnings_date=:d"), {"t": t, "d": old})
